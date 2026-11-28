@@ -50,6 +50,43 @@ struct GeneratedClientTests {
         #expect(list[0].updatedAt.isGoZeroTime)
     }
 
+    // GET /start/v1/live/meet/{id}: a break with a manual message, and the shape Go sends when nothing is set.
+    private let liveBreak = """
+    {"meeting":"IESC26","meeting_state":"RUNNING","server_time":"2026-11-28T11:05:00.123Z","time_zone":"Europe/Berlin",
+     "type":"BREAK","starts_at":"2026-11-28T13:00:00Z","message":{"text":"Siegerehrung","mode":"INFO",
+     "updated_at":"2026-11-28T11:00:00Z"},"current":{"_id":"65090ef59c01934b665a9bd4","meeting":"IESC26","event":5,
+     "number":3,"start_estimation":"2026-11-28T10:50:00Z","start_delay_estimation":"2026-11-28T10:52:00Z",
+     "start_at":"2026-11-28T10:52:00Z","finished_at":"2026-11-28T10:55:00Z"},"next":null,"event":null,
+     "heat_count":4,"warnings":["Einschwimmen nur Bahn 1"],"last_data_at":"2026-11-28T11:04:30Z","data_delayed":false}
+    """
+    private let liveNone = """
+    {"meeting":"IESC26","meeting_state":"OPENED","server_time":"2026-11-28T11:05:00Z","time_zone":"Europe/Berlin",
+     "type":"NONE","starts_at":null,"message":null,"current":null,"next":null,"event":null,"heat_count":0,
+     "warnings":null,"last_data_at":null,"data_delayed":false}
+    """
+
+    @Test func decodesLiveStatus() async throws {
+        let transport = StubTransport(body: liveBreak)
+        let client = SwimResultsStartAPI.Client(serverURL: try SwimResultsStartAPI.Servers.Server1.url(), configuration: .swimResults, transport: transport)
+
+        let status = try await client.getLiveStatus(path: .init(meetId: "IESC26")).ok.body.json
+
+        #expect(transport.lastPath == "/live/meet/IESC26")
+        #expect(status._type == ._break)
+        #expect(status.startsAt == Date(timeIntervalSince1970: 1_795_870_800))
+        #expect(status.message?.mode == .info)
+        #expect(status.current?.number == 3)
+        #expect(status.next == nil)
+        #expect(status.heatCount == 4)
+        #expect(status.warnings == ["Einschwimmen nur Bahn 1"])
+
+        let none = try await SwimResultsStartAPI.Client(
+            serverURL: try SwimResultsStartAPI.Servers.Server1.url(), configuration: .swimResults,
+            transport: StubTransport(body: liveNone)).getLiveStatus(path: .init(meetId: "IESC26")).ok.body.json
+        #expect(none._type == .none)
+        #expect(none.message == nil && none.current == nil && none.lastDataAt == nil && none.warnings == nil)
+    }
+
     @Test func acceptsEmptyNoContentResponse() async throws {
         let transport = StubTransport(body: "", status: .noContent)
         let client = SwimResultsStartAPI.Client(serverURL: try SwimResultsStartAPI.Servers.Server1.url(), configuration: .swimResults, transport: transport)

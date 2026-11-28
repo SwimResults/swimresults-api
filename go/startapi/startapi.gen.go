@@ -17,6 +17,54 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for LiveMessageMode.
+const (
+	LiveMessageModeINFO    LiveMessageMode = "INFO"
+	LiveMessageModeREPLACE LiveMessageMode = "REPLACE"
+)
+
+// Valid indicates whether the value is a known member of the LiveMessageMode enum.
+func (e LiveMessageMode) Valid() bool {
+	switch e {
+	case LiveMessageModeINFO:
+		return true
+	case LiveMessageModeREPLACE:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LiveStatusType.
+const (
+	LiveStatusTypeBEFORESTART LiveStatusType = "BEFORE_START"
+	LiveStatusTypeBREAK       LiveStatusType = "BREAK"
+	LiveStatusTypeDAYEND      LiveStatusType = "DAY_END"
+	LiveStatusTypeEND         LiveStatusType = "END"
+	LiveStatusTypeHEAT        LiveStatusType = "HEAT"
+	LiveStatusTypeNONE        LiveStatusType = "NONE"
+)
+
+// Valid indicates whether the value is a known member of the LiveStatusType enum.
+func (e LiveStatusType) Valid() bool {
+	switch e {
+	case LiveStatusTypeBEFORESTART:
+		return true
+	case LiveStatusTypeBREAK:
+		return true
+	case LiveStatusTypeDAYEND:
+		return true
+	case LiveStatusTypeEND:
+		return true
+	case LiveStatusTypeHEAT:
+		return true
+	case LiveStatusTypeNONE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Address defines model for Address.
 type Address struct {
 	City       string `json:"city,omitempty"`
@@ -63,6 +111,34 @@ type Disqualification struct {
 // Error defines model for Error.
 type Error struct {
 	Message string `json:"message"`
+}
+
+// Event Copy of meeting-service `Event` (specs/meeting.yaml); keep in sync.
+type Event struct {
+	// Identifier MongoDB ObjectID (hex)
+	Identifier    string      `json:"_id"`
+	AddedAt       time.Time   `json:"added_at"`
+	Certified     bool        `json:"certified,omitempty"`
+	Distance      int         `json:"distance,omitempty"`
+	Final         EventFinal  `json:"final"`
+	Finished      bool        `json:"finished,omitempty"`
+	Gender        string      `json:"gender,omitempty"`
+	Meeting       string      `json:"meeting,omitempty"`
+	NameExtension string      `json:"name_extension,omitempty"`
+	NoStartList   bool        `json:"no_start_list,omitempty"`
+	Number        int         `json:"number,omitempty"`
+	Ordering      int         `json:"ordering,omitempty"`
+	Part          MeetingPart `json:"part"`
+	RelayDistance string      `json:"relay_distance,omitempty"`
+	Style         Style       `json:"style"`
+	UpdatedAt     time.Time   `json:"updated_at"`
+}
+
+// EventFinal defines model for EventFinal.
+type EventFinal struct {
+	IsFinal  bool   `json:"is_final,omitempty"`
+	IsPrelim bool   `json:"is_prelim,omitempty"`
+	Name     string `json:"name,omitempty"`
 }
 
 // EventHeatInfoDto defines model for EventHeatInfoDto.
@@ -137,6 +213,73 @@ type ImportStartRequestDto struct {
 	Start Start `json:"start"`
 }
 
+// LiveDataRequest defines model for LiveDataRequest.
+type LiveDataRequest struct {
+	// Source Timing system that sent data, e.g. `easywk`, `easywk-v2`, `alge`.
+	Source string `json:"source"`
+}
+
+// LiveMessage Manual message set by an organiser or admin.
+type LiveMessage struct {
+	// Mode `REPLACE`: the live bar shows the text instead of the status. `INFO`: shown in addition (live screen banner).
+	Mode      LiveMessageMode `json:"mode"`
+	Text      string          `json:"text"`
+	UpdatedAt time.Time       `json:"updated_at"`
+}
+
+// LiveMessageMode `REPLACE`: the live bar shows the text instead of the status. `INFO`: shown in addition (live screen banner).
+type LiveMessageMode string
+
+// LiveMessageRequest defines model for LiveMessageRequest.
+type LiveMessageRequest struct {
+	// Mode `REPLACE`: the live bar shows the text instead of the status. `INFO`: shown in addition (live screen banner).
+	Mode LiveMessageMode `json:"mode"`
+	Text string          `json:"text"`
+}
+
+// LiveStatus Live status of a meeting. `message`, `current`, `next` and `event` are absent or null when not set; `event` is the event of the current heat (a copy of meeting-service `Event`).
+type LiveStatus struct {
+	Current Heat `json:"current,omitempty"`
+
+	// DataDelayed True when `type` is `HEAT`, the meeting is `RUNNING` with live timing, and no timing data arrived for more than 3 min. Never changes `type`.
+	DataDelayed bool `json:"data_delayed"`
+
+	// Event Copy of meeting-service `Event` (specs/meeting.yaml); keep in sync.
+	Event Event `json:"event,omitempty"`
+
+	// HeatCount Number of heats of `event`; 0 when there is no current heat.
+	HeatCount int `json:"heat_count"`
+
+	// LastDataAt Last time timing data (EasyWK, ALGE, including pings) was received; null if never.
+	LastDataAt time.Time `json:"last_data_at,omitempty"`
+	Meeting    string    `json:"meeting"`
+
+	// MeetingState `state` of the meeting (e.g. `RUNNING`, `BREAK`, `PAUSE`); does not change `type`.
+	MeetingState string `json:"meeting_state"`
+
+	// Message Manual message set by an organiser or admin.
+	Message LiveMessage `json:"message,omitempty"`
+	Next    Heat        `json:"next,omitempty"`
+
+	// ServerTime Compute ages (e.g. of `last_data_at`) against this, not the device clock.
+	ServerTime time.Time `json:"server_time"`
+
+	// StartsAt Next start, set for `BEFORE_START`, `BREAK` and `DAY_END`.
+	StartsAt time.Time `json:"starts_at,omitempty"`
+
+	// TimeZone IANA time zone to format all times in, e.g. `Europe/Berlin`.
+	TimeZone string `json:"time_zone"`
+
+	// Type Decided by heat times only. `HEAT`: a heat is running or just finished. `BEFORE_START`: before the first heat, or the last heat was on an earlier day than today and the next one is still to come. `BREAK`: last heat finished and the next heat starts more than 30 min later on the same day. `DAY_END`: last heat of today finished, next heat on a later day. `END`: last heat of the meeting finished. `NONE`: no heats.
+	Type LiveStatusType `json:"type"`
+
+	// Warnings `warnings` of the meeting.
+	Warnings []string `json:"warnings"`
+}
+
+// LiveStatusType Decided by heat times only. `HEAT`: a heat is running or just finished. `BEFORE_START`: before the first heat, or the last heat was on an earlier day than today and the next one is still to come. `BREAK`: last heat finished and the next heat starts more than 30 min later on the same day. `DAY_END`: last heat of today finished, next heat on a later day. `END`: last heat of the meeting finished. `NONE`: no heats.
+type LiveStatusType string
+
 // LivestreamDto defines model for LivestreamDto.
 type LivestreamDto struct {
 	Event  LivestreamEventDto   `json:"event"`
@@ -189,6 +332,13 @@ type MeetingHeatInfoDto struct {
 // MeetingHeatsEventListDto defines model for MeetingHeatsEventListDto.
 type MeetingHeatsEventListDto struct {
 	Events []MeetingHeatEventListDto `json:"events,omitempty"`
+}
+
+// MeetingPart defines model for MeetingPart.
+type MeetingPart struct {
+	Events []Event `json:"events,omitempty"`
+	Name   string  `json:"name,omitempty"`
+	Number int     `json:"number,omitempty"`
 }
 
 // ObjectId MongoDB ObjectID (hex)
@@ -297,6 +447,15 @@ type StartsByGenderStatsDto struct {
 type StartsByYearAndGenderStatsDto struct {
 	Genders []StartsByGenderStatsDto `json:"genders"`
 	Year    int                      `json:"year"`
+}
+
+// Style defines model for Style.
+type Style struct {
+	// Identifier MongoDB ObjectID (hex)
+	Identifier string   `json:"_id"`
+	Aliases    []string `json:"aliases,omitempty"`
+	Name       string   `json:"name,omitempty"`
+	Relay      bool     `json:"relay,omitempty"`
 }
 
 // DeleteHeatsByMeetingAndEvent400TextResponseBody0 defines parameters for DeleteHeatsByMeetingAndEvent.
@@ -409,6 +568,12 @@ type UpdateHeatsStartEstimationDateJSONRequestBody = HeatEstimationDateRequest
 
 // UpdateHeatTimeJSONRequestBody defines body for UpdateHeatTime for application/json ContentType.
 type UpdateHeatTimeJSONRequestBody = HeatTimesRequestDto
+
+// RecordLiveDataJSONRequestBody defines body for RecordLiveData for application/json ContentType.
+type RecordLiveDataJSONRequestBody = LiveDataRequest
+
+// SetLiveMessageJSONRequestBody defines body for SetLiveMessage for application/json ContentType.
+type SetLiveMessageJSONRequestBody = LiveMessageRequest
 
 // ImportRankJSONRequestBody defines body for ImportRank for application/json ContentType.
 type ImportRankJSONRequestBody = ImportRankRequestDto
@@ -1343,6 +1508,56 @@ type ClientInterface interface {
 	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	UpdateHeatTime(ctx context.Context, id ObjectId, body UpdateHeatTimeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetLiveStatus Live status of a meeting
+	//
+	// Public — no authentication required. One status for the live bar, the live screen and the live notifications of all apps. The server decides the status `type` from the heat times; clients translate and format it (times in `time_zone`, ages against `server_time`).
+	//
+	// Corresponds with GET /live/meet/{meet_id} (the `GetLiveStatus` operationId).
+	GetLiveStatus(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordLiveDataWithBody Record that timing data was received
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /live/meet/{meet_id}/data (the `RecordLiveData` operationId).
+	RecordLiveDataWithBody(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RecordLiveData Record that timing data was received
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /live/meet/{meet_id}/data (the `RecordLiveData` operationId).
+	RecordLiveData(ctx context.Context, meetId string, body RecordLiveDataJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ClearLiveMessage Clear the manual live message
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Corresponds with DELETE /live/meet/{meet_id}/message (the `ClearLiveMessage` operationId).
+	ClearLiveMessage(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLiveMessageWithBody Set the manual live message
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
+	SetLiveMessageWithBody(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetLiveMessage Set the manual live message
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
+	SetLiveMessage(ctx context.Context, meetId string, body SetLiveMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ImportRankWithBody performs a POST /rank/import (the `ImportRank` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -2001,6 +2216,116 @@ func (c *Client) UpdateHeatTimeWithBody(ctx context.Context, id ObjectId, conten
 // Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 func (c *Client) UpdateHeatTime(ctx context.Context, id ObjectId, body UpdateHeatTimeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateHeatTimeRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetLiveStatus Live status of a meeting
+//
+// Public — no authentication required. One status for the live bar, the live screen and the live notifications of all apps. The server decides the status `type` from the heat times; clients translate and format it (times in `time_zone`, ages against `server_time`).
+//
+// Corresponds with GET /live/meet/{meet_id} (the `GetLiveStatus` operationId).
+func (c *Client) GetLiveStatus(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetLiveStatusRequest(c.Server, meetId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordLiveDataWithBody Record that timing data was received
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /live/meet/{meet_id}/data (the `RecordLiveData` operationId).
+func (c *Client) RecordLiveDataWithBody(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordLiveDataRequestWithBody(c.Server, meetId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordLiveData Record that timing data was received
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /live/meet/{meet_id}/data (the `RecordLiveData` operationId).
+func (c *Client) RecordLiveData(ctx context.Context, meetId string, body RecordLiveDataJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordLiveDataRequest(c.Server, meetId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ClearLiveMessage Clear the manual live message
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Corresponds with DELETE /live/meet/{meet_id}/message (the `ClearLiveMessage` operationId).
+func (c *Client) ClearLiveMessage(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewClearLiveMessageRequest(c.Server, meetId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLiveMessageWithBody Set the manual live message
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
+func (c *Client) SetLiveMessageWithBody(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLiveMessageRequestWithBody(c.Server, meetId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetLiveMessage Set the manual live message
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
+func (c *Client) SetLiveMessage(ctx context.Context, meetId string, body SetLiveMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetLiveMessageRequest(c.Server, meetId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3490,6 +3815,168 @@ func NewUpdateHeatTimeRequestWithBody(server string, id ObjectId, contentType st
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetLiveStatusRequest constructs an http.Request for the GetLiveStatus method
+func NewGetLiveStatusRequest(server string, meetId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/live/meet/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRecordLiveDataRequest calls the generic RecordLiveData builder with application/json body
+func NewRecordLiveDataRequest(server string, meetId string, body RecordLiveDataJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRecordLiveDataRequestWithBody(server, meetId, "application/json", bodyReader)
+}
+
+// NewRecordLiveDataRequestWithBody constructs an http.Request for the RecordLiveData method, with any body, and a specified content type
+func NewRecordLiveDataRequestWithBody(server string, meetId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/live/meet/%s/data", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewClearLiveMessageRequest constructs an http.Request for the ClearLiveMessage method
+func NewClearLiveMessageRequest(server string, meetId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/live/meet/%s/message", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetLiveMessageRequest calls the generic SetLiveMessage builder with application/json body
+func NewSetLiveMessageRequest(server string, meetId string, body SetLiveMessageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetLiveMessageRequestWithBody(server, meetId, "application/json", bodyReader)
+}
+
+// NewSetLiveMessageRequestWithBody constructs an http.Request for the SetLiveMessage method, with any body, and a specified content type
+func NewSetLiveMessageRequestWithBody(server string, meetId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/live/meet/%s/message", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -5092,6 +5579,60 @@ type ClientWithResponsesInterface interface {
 	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	UpdateHeatTimeWithResponse(ctx context.Context, id ObjectId, body UpdateHeatTimeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateHeatTimeResponse, error)
 
+	// GetLiveStatusWithResponse Live status of a meeting
+	//
+	// Public — no authentication required. One status for the live bar, the live screen and the live notifications of all apps. The server decides the status `type` from the heat times; clients translate and format it (times in `time_zone`, ages against `server_time`).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /live/meet/{meet_id} (the `GetLiveStatus` operationId).
+	GetLiveStatusWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetLiveStatusResponse, error)
+
+	// RecordLiveDataWithBodyWithResponse Record that timing data was received
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /live/meet/{meet_id}/data (the `RecordLiveData` operationId).
+	RecordLiveDataWithBodyWithResponse(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordLiveDataResponse, error)
+
+	// RecordLiveDataWithResponse Record that timing data was received
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /live/meet/{meet_id}/data (the `RecordLiveData` operationId).
+	RecordLiveDataWithResponse(ctx context.Context, meetId string, body RecordLiveDataJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordLiveDataResponse, error)
+
+	// ClearLiveMessageWithResponse Clear the manual live message
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /live/meet/{meet_id}/message (the `ClearLiveMessage` operationId).
+	ClearLiveMessageWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*ClearLiveMessageResponse, error)
+
+	// SetLiveMessageWithBodyWithResponse Set the manual live message
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
+	SetLiveMessageWithBodyWithResponse(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLiveMessageResponse, error)
+
+	// SetLiveMessageWithResponse Set the manual live message
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
+	SetLiveMessageWithResponse(ctx context.Context, meetId string, body SetLiveMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLiveMessageResponse, error)
+
 	// ImportRankWithBodyWithResponse performs a POST /rank/import (the `ImportRank` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -6452,6 +6993,219 @@ func (r UpdateHeatTimeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateHeatTimeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetLiveStatusResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LiveStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetLiveStatusResponse) GetJSON200() *LiveStatus {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetLiveStatusResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetLiveStatusResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetLiveStatusResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetLiveStatusResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetLiveStatusResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetLiveStatusResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetLiveStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RecordLiveDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RecordLiveDataResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RecordLiveDataResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r RecordLiveDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RecordLiveDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RecordLiveDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RecordLiveDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ClearLiveMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ClearLiveMessageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ClearLiveMessageResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ClearLiveMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ClearLiveMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ClearLiveMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ClearLiveMessageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetLiveMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *LiveStatus
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetLiveMessageResponse) GetJSON200() *LiveStatus {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetLiveMessageResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetLiveMessageResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SetLiveMessageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetLiveMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetLiveMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetLiveMessageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8649,6 +9403,96 @@ func (c *ClientWithResponses) UpdateHeatTimeWithResponse(ctx context.Context, id
 	return ParseUpdateHeatTimeResponse(rsp)
 }
 
+// GetLiveStatusWithResponse Live status of a meeting
+//
+// Public — no authentication required. One status for the live bar, the live screen and the live notifications of all apps. The server decides the status `type` from the heat times; clients translate and format it (times in `time_zone`, ages against `server_time`).
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /live/meet/{meet_id} (the `GetLiveStatus` operationId).
+func (c *ClientWithResponses) GetLiveStatusWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetLiveStatusResponse, error) {
+	rsp, err := c.GetLiveStatus(ctx, meetId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetLiveStatusResponse(rsp)
+}
+
+// RecordLiveDataWithBodyWithResponse Record that timing data was received
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /live/meet/{meet_id}/data (the `RecordLiveData` operationId).
+func (c *ClientWithResponses) RecordLiveDataWithBodyWithResponse(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RecordLiveDataResponse, error) {
+	rsp, err := c.RecordLiveDataWithBody(ctx, meetId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordLiveDataResponse(rsp)
+}
+
+// RecordLiveDataWithResponse Record that timing data was received
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /live/meet/{meet_id}/data (the `RecordLiveData` operationId).
+func (c *ClientWithResponses) RecordLiveDataWithResponse(ctx context.Context, meetId string, body RecordLiveDataJSONRequestBody, reqEditors ...RequestEditorFn) (*RecordLiveDataResponse, error) {
+	rsp, err := c.RecordLiveData(ctx, meetId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordLiveDataResponse(rsp)
+}
+
+// ClearLiveMessageWithResponse Clear the manual live message
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /live/meet/{meet_id}/message (the `ClearLiveMessage` operationId).
+func (c *ClientWithResponses) ClearLiveMessageWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*ClearLiveMessageResponse, error) {
+	rsp, err := c.ClearLiveMessage(ctx, meetId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseClearLiveMessageResponse(rsp)
+}
+
+// SetLiveMessageWithBodyWithResponse Set the manual live message
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
+func (c *ClientWithResponses) SetLiveMessageWithBodyWithResponse(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetLiveMessageResponse, error) {
+	rsp, err := c.SetLiveMessageWithBody(ctx, meetId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLiveMessageResponse(rsp)
+}
+
+// SetLiveMessageWithResponse Set the manual live message
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
+func (c *ClientWithResponses) SetLiveMessageWithResponse(ctx context.Context, meetId string, body SetLiveMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLiveMessageResponse, error) {
+	rsp, err := c.SetLiveMessage(ctx, meetId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetLiveMessageResponse(rsp)
+}
+
 // ImportRankWithBodyWithResponse performs a POST /rank/import (the `ImportRank` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -9965,6 +10809,165 @@ func ParseUpdateHeatTimeResponse(rsp *http.Response) (*UpdateHeatTimeResponse, e
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetLiveStatusResponse parses an HTTP response from a GetLiveStatusWithResponse call
+func ParseGetLiveStatusResponse(rsp *http.Response) (*GetLiveStatusResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetLiveStatusResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LiveStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRecordLiveDataResponse parses an HTTP response from a RecordLiveDataWithResponse call
+func ParseRecordLiveDataResponse(rsp *http.Response) (*RecordLiveDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RecordLiveDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseClearLiveMessageResponse parses an HTTP response from a ClearLiveMessageWithResponse call
+func ParseClearLiveMessageResponse(rsp *http.Response) (*ClearLiveMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ClearLiveMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetLiveMessageResponse parses an HTTP response from a SetLiveMessageWithResponse call
+func ParseSetLiveMessageResponse(rsp *http.Response) (*SetLiveMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetLiveMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LiveStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error

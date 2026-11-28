@@ -297,6 +297,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live/meet/{meet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live status of a meeting
+         * @description Public — no authentication required. One status for the live bar, the live screen and the live notifications of all apps. The server decides the status `type` from the heat times; clients translate and format it (times in `time_zone`, ages against `server_time`).
+         */
+        get: operations["getLiveStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/meet/{meet_id}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that timing data was received
+         * @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+         */
+        post: operations["recordLiveData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/meet/{meet_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the manual live message
+         * @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+         */
+        put: operations["setLiveMessage"];
+        post?: never;
+        /**
+         * Clear the manual live message
+         * @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+         */
+        delete: operations["clearLiveMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rank/import": {
         parameters: {
             query?: never;
@@ -997,6 +1061,104 @@ export interface components {
         ImportStartRequestDto: {
             start: components["schemas"]["Start"];
         };
+        /**
+         * @description Decided by heat times only. `HEAT`: a heat is running or just finished. `BEFORE_START`: before the first heat, or the last heat was on an earlier day than today and the next one is still to come. `BREAK`: last heat finished and the next heat starts more than 30 min later on the same day. `DAY_END`: last heat of today finished, next heat on a later day. `END`: last heat of the meeting finished. `NONE`: no heats.
+         * @enum {string}
+         */
+        LiveStatusType: "HEAT" | "BEFORE_START" | "BREAK" | "DAY_END" | "END" | "NONE";
+        /**
+         * @description `REPLACE`: the live bar shows the text instead of the status. `INFO`: shown in addition (live screen banner).
+         * @enum {string}
+         */
+        LiveMessageMode: "REPLACE" | "INFO";
+        /** @description Manual message set by an organiser or admin. */
+        LiveMessage: {
+            text: string;
+            mode: components["schemas"]["LiveMessageMode"];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description Live status of a meeting. `message`, `current`, `next` and `event` are absent or null when not set; `event` is the event of the current heat (a copy of meeting-service `Event`). */
+        LiveStatus: {
+            meeting: string;
+            /** @description `state` of the meeting (e.g. `RUNNING`, `BREAK`, `PAUSE`); does not change `type`. */
+            meeting_state: string;
+            /**
+             * Format: date-time
+             * @description Compute ages (e.g. of `last_data_at`) against this, not the device clock.
+             */
+            server_time: string;
+            /** @description IANA time zone to format all times in, e.g. `Europe/Berlin`. */
+            time_zone: string;
+            type: components["schemas"]["LiveStatusType"];
+            /**
+             * Format: date-time
+             * @description Next start, set for `BEFORE_START`, `BREAK` and `DAY_END`.
+             */
+            starts_at?: string | null;
+            message?: components["schemas"]["LiveMessage"];
+            current?: components["schemas"]["Heat"];
+            next?: components["schemas"]["Heat"];
+            event?: components["schemas"]["Event"];
+            /** @description Number of heats of `event`; 0 when there is no current heat. */
+            heat_count: number;
+            /** @description `warnings` of the meeting. */
+            warnings: string[] | null;
+            /**
+             * Format: date-time
+             * @description Last time timing data (EasyWK, ALGE, including pings) was received; null if never.
+             */
+            last_data_at?: string | null;
+            /** @description True when `type` is `HEAT`, the meeting is `RUNNING` with live timing, and no timing data arrived for more than 3 min. Never changes `type`. */
+            data_delayed: boolean;
+        };
+        LiveDataRequest: {
+            /** @description Timing system that sent data, e.g. `easywk`, `easywk-v2`, `alge`. */
+            source: string;
+        };
+        LiveMessageRequest: {
+            text: string;
+            mode: components["schemas"]["LiveMessageMode"];
+        };
+        /** @description Copy of meeting-service `Event` (specs/meeting.yaml); keep in sync. */
+        Event: {
+            /** @description MongoDB ObjectID (hex) */
+            _id: string;
+            number?: number;
+            distance?: number;
+            relay_distance?: string;
+            meeting?: string;
+            gender?: string;
+            style: components["schemas"]["Style"];
+            final: components["schemas"]["EventFinal"];
+            part: components["schemas"]["MeetingPart"];
+            name_extension?: string;
+            finished?: boolean;
+            certified?: boolean;
+            no_start_list?: boolean;
+            ordering?: number;
+            /** Format: date-time */
+            added_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        Style: {
+            /** @description MongoDB ObjectID (hex) */
+            _id: string;
+            name?: string;
+            aliases?: string[] | null;
+            relay?: boolean;
+        };
+        EventFinal: {
+            is_prelim?: boolean;
+            is_final?: boolean;
+            name?: string;
+        };
+        MeetingPart: {
+            number?: number;
+            name?: string;
+            events?: components["schemas"]["Event"][] | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -1038,6 +1200,16 @@ export type LivestreamHeatDto = components['schemas']['LivestreamHeatDto'];
 export type LivestreamStartDto = components['schemas']['LivestreamStartDto'];
 export type LivestreamHeatStateDto = components['schemas']['LivestreamHeatStateDto'];
 export type ImportStartRequestDto = components['schemas']['ImportStartRequestDto'];
+export type LiveStatusType = components['schemas']['LiveStatusType'];
+export type LiveMessageMode = components['schemas']['LiveMessageMode'];
+export type LiveMessage = components['schemas']['LiveMessage'];
+export type LiveStatus = components['schemas']['LiveStatus'];
+export type LiveDataRequest = components['schemas']['LiveDataRequest'];
+export type LiveMessageRequest = components['schemas']['LiveMessageRequest'];
+export type Event = components['schemas']['Event'];
+export type Style = components['schemas']['Style'];
+export type EventFinal = components['schemas']['EventFinal'];
+export type MeetingPart = components['schemas']['MeetingPart'];
 export type $defs = Record<string, never>;
 export interface operations {
     actuator: {
@@ -1855,6 +2027,179 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLiveStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStatus"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recordLiveData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveDataRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setLiveMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStatus"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clearLiveMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

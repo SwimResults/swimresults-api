@@ -1151,5 +1151,413 @@ extension Components {
                 case start
             }
         }
+        /// Decided by heat times only. `HEAT`: a heat is running or just finished. `BEFORE_START`: before the first heat, or the last heat was on an earlier day than today and the next one is still to come. `BREAK`: last heat finished and the next heat starts more than 30 min later on the same day. `DAY_END`: last heat of today finished, next heat on a later day. `END`: last heat of the meeting finished. `NONE`: no heats.
+        ///
+        /// - Remark: Generated from `#/components/schemas/LiveStatusType`.
+        @frozen public enum LiveStatusType: String, Codable, Hashable, Sendable, CaseIterable {
+            case heat = "HEAT"
+            case beforeStart = "BEFORE_START"
+            case _break = "BREAK"
+            case dayEnd = "DAY_END"
+            case end = "END"
+            case none = "NONE"
+        }
+        /// `REPLACE`: the live bar shows the text instead of the status. `INFO`: shown in addition (live screen banner).
+        ///
+        /// - Remark: Generated from `#/components/schemas/LiveMessageMode`.
+        @frozen public enum LiveMessageMode: String, Codable, Hashable, Sendable, CaseIterable {
+            case replace = "REPLACE"
+            case info = "INFO"
+        }
+        /// Manual message set by an organiser or admin.
+        ///
+        /// - Remark: Generated from `#/components/schemas/LiveMessage`.
+        public struct LiveMessage: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/LiveMessage/text`.
+            public var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/LiveMessage/mode`.
+            public var mode: Components.Schemas.LiveMessageMode
+            /// - Remark: Generated from `#/components/schemas/LiveMessage/updated_at`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `LiveMessage`.
+            ///
+            /// - Parameters:
+            ///   - text:
+            ///   - mode:
+            ///   - updatedAt:
+            public init(
+                text: Swift.String,
+                mode: Components.Schemas.LiveMessageMode,
+                updatedAt: Foundation.Date
+            ) {
+                self.text = text
+                self.mode = mode
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case text
+                case mode
+                case updatedAt = "updated_at"
+            }
+        }
+        /// Live status of a meeting. `message`, `current`, `next` and `event` are absent or null when not set; `event` is the event of the current heat (a copy of meeting-service `Event`).
+        ///
+        /// - Remark: Generated from `#/components/schemas/LiveStatus`.
+        public struct LiveStatus: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/meeting`.
+            public var meeting: Swift.String
+            /// `state` of the meeting (e.g. `RUNNING`, `BREAK`, `PAUSE`); does not change `type`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/meeting_state`.
+            public var meetingState: Swift.String
+            /// Compute ages (e.g. of `last_data_at`) against this, not the device clock.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/server_time`.
+            public var serverTime: Foundation.Date
+            /// IANA time zone to format all times in, e.g. `Europe/Berlin`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/time_zone`.
+            public var timeZone: Swift.String
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/type`.
+            public var _type: Components.Schemas.LiveStatusType
+            /// Next start, set for `BEFORE_START`, `BREAK` and `DAY_END`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/starts_at`.
+            public var startsAt: Foundation.Date?
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/message`.
+            public var message: Components.Schemas.LiveMessage?
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/current`.
+            public var current: Components.Schemas.Heat?
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/next`.
+            public var next: Components.Schemas.Heat?
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/event`.
+            public var event: Components.Schemas.Event?
+            /// Number of heats of `event`; 0 when there is no current heat.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/heat_count`.
+            public var heatCount: Swift.Int
+            /// `warnings` of the meeting.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/warnings`.
+            public var warnings: [Swift.String]?
+            /// Last time timing data (EasyWK, ALGE, including pings) was received; null if never.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/last_data_at`.
+            public var lastDataAt: Foundation.Date?
+            /// True when `type` is `HEAT`, the meeting is `RUNNING` with live timing, and no timing data arrived for more than 3 min. Never changes `type`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveStatus/data_delayed`.
+            public var dataDelayed: Swift.Bool
+            /// Creates a new `LiveStatus`.
+            ///
+            /// - Parameters:
+            ///   - meeting:
+            ///   - meetingState: `state` of the meeting (e.g. `RUNNING`, `BREAK`, `PAUSE`); does not change `type`.
+            ///   - serverTime: Compute ages (e.g. of `last_data_at`) against this, not the device clock.
+            ///   - timeZone: IANA time zone to format all times in, e.g. `Europe/Berlin`.
+            ///   - _type:
+            ///   - startsAt: Next start, set for `BEFORE_START`, `BREAK` and `DAY_END`.
+            ///   - message:
+            ///   - current:
+            ///   - next:
+            ///   - event:
+            ///   - heatCount: Number of heats of `event`; 0 when there is no current heat.
+            ///   - warnings: `warnings` of the meeting.
+            ///   - lastDataAt: Last time timing data (EasyWK, ALGE, including pings) was received; null if never.
+            ///   - dataDelayed: True when `type` is `HEAT`, the meeting is `RUNNING` with live timing, and no timing data arrived for more than 3 min. Never changes `type`.
+            public init(
+                meeting: Swift.String,
+                meetingState: Swift.String,
+                serverTime: Foundation.Date,
+                timeZone: Swift.String,
+                _type: Components.Schemas.LiveStatusType,
+                startsAt: Foundation.Date? = nil,
+                message: Components.Schemas.LiveMessage? = nil,
+                current: Components.Schemas.Heat? = nil,
+                next: Components.Schemas.Heat? = nil,
+                event: Components.Schemas.Event? = nil,
+                heatCount: Swift.Int,
+                warnings: [Swift.String]? = nil,
+                lastDataAt: Foundation.Date? = nil,
+                dataDelayed: Swift.Bool
+            ) {
+                self.meeting = meeting
+                self.meetingState = meetingState
+                self.serverTime = serverTime
+                self.timeZone = timeZone
+                self._type = _type
+                self.startsAt = startsAt
+                self.message = message
+                self.current = current
+                self.next = next
+                self.event = event
+                self.heatCount = heatCount
+                self.warnings = warnings
+                self.lastDataAt = lastDataAt
+                self.dataDelayed = dataDelayed
+            }
+            public enum CodingKeys: String, CodingKey {
+                case meeting
+                case meetingState = "meeting_state"
+                case serverTime = "server_time"
+                case timeZone = "time_zone"
+                case _type = "type"
+                case startsAt = "starts_at"
+                case message
+                case current
+                case next
+                case event
+                case heatCount = "heat_count"
+                case warnings
+                case lastDataAt = "last_data_at"
+                case dataDelayed = "data_delayed"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/LiveDataRequest`.
+        public struct LiveDataRequest: Codable, Hashable, Sendable {
+            /// Timing system that sent data, e.g. `easywk`, `easywk-v2`, `alge`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/LiveDataRequest/source`.
+            public var source: Swift.String
+            /// Creates a new `LiveDataRequest`.
+            ///
+            /// - Parameters:
+            ///   - source: Timing system that sent data, e.g. `easywk`, `easywk-v2`, `alge`.
+            public init(source: Swift.String) {
+                self.source = source
+            }
+            public enum CodingKeys: String, CodingKey {
+                case source
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/LiveMessageRequest`.
+        public struct LiveMessageRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/LiveMessageRequest/text`.
+            public var text: Swift.String
+            /// - Remark: Generated from `#/components/schemas/LiveMessageRequest/mode`.
+            public var mode: Components.Schemas.LiveMessageMode
+            /// Creates a new `LiveMessageRequest`.
+            ///
+            /// - Parameters:
+            ///   - text:
+            ///   - mode:
+            public init(
+                text: Swift.String,
+                mode: Components.Schemas.LiveMessageMode
+            ) {
+                self.text = text
+                self.mode = mode
+            }
+            public enum CodingKeys: String, CodingKey {
+                case text
+                case mode
+            }
+        }
+        /// Copy of meeting-service `Event` (specs/meeting.yaml); keep in sync.
+        ///
+        /// - Remark: Generated from `#/components/schemas/Event`.
+        public struct Event: Codable, Hashable, Sendable {
+            /// MongoDB ObjectID (hex)
+            ///
+            /// - Remark: Generated from `#/components/schemas/Event/_id`.
+            public var _id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Event/number`.
+            public var number: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Event/distance`.
+            public var distance: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Event/relay_distance`.
+            public var relayDistance: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Event/meeting`.
+            public var meeting: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Event/gender`.
+            public var gender: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Event/style`.
+            public var style: Components.Schemas.Style
+            /// - Remark: Generated from `#/components/schemas/Event/final`.
+            public var final: Components.Schemas.EventFinal
+            /// - Remark: Generated from `#/components/schemas/Event/part`.
+            public var part: Components.Schemas.MeetingPart
+            /// - Remark: Generated from `#/components/schemas/Event/name_extension`.
+            public var nameExtension: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Event/finished`.
+            public var finished: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/Event/certified`.
+            public var certified: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/Event/no_start_list`.
+            public var noStartList: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/Event/ordering`.
+            public var ordering: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/Event/added_at`.
+            public var addedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/Event/updated_at`.
+            public var updatedAt: Foundation.Date
+            /// Creates a new `Event`.
+            ///
+            /// - Parameters:
+            ///   - _id: MongoDB ObjectID (hex)
+            ///   - number:
+            ///   - distance:
+            ///   - relayDistance:
+            ///   - meeting:
+            ///   - gender:
+            ///   - style:
+            ///   - final:
+            ///   - part:
+            ///   - nameExtension:
+            ///   - finished:
+            ///   - certified:
+            ///   - noStartList:
+            ///   - ordering:
+            ///   - addedAt:
+            ///   - updatedAt:
+            public init(
+                _id: Swift.String,
+                number: Swift.Int? = nil,
+                distance: Swift.Int? = nil,
+                relayDistance: Swift.String? = nil,
+                meeting: Swift.String? = nil,
+                gender: Swift.String? = nil,
+                style: Components.Schemas.Style,
+                final: Components.Schemas.EventFinal,
+                part: Components.Schemas.MeetingPart,
+                nameExtension: Swift.String? = nil,
+                finished: Swift.Bool? = nil,
+                certified: Swift.Bool? = nil,
+                noStartList: Swift.Bool? = nil,
+                ordering: Swift.Int? = nil,
+                addedAt: Foundation.Date,
+                updatedAt: Foundation.Date
+            ) {
+                self._id = _id
+                self.number = number
+                self.distance = distance
+                self.relayDistance = relayDistance
+                self.meeting = meeting
+                self.gender = gender
+                self.style = style
+                self.final = final
+                self.part = part
+                self.nameExtension = nameExtension
+                self.finished = finished
+                self.certified = certified
+                self.noStartList = noStartList
+                self.ordering = ordering
+                self.addedAt = addedAt
+                self.updatedAt = updatedAt
+            }
+            public enum CodingKeys: String, CodingKey {
+                case _id
+                case number
+                case distance
+                case relayDistance = "relay_distance"
+                case meeting
+                case gender
+                case style
+                case final
+                case part
+                case nameExtension = "name_extension"
+                case finished
+                case certified
+                case noStartList = "no_start_list"
+                case ordering
+                case addedAt = "added_at"
+                case updatedAt = "updated_at"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/Style`.
+        public struct Style: Codable, Hashable, Sendable {
+            /// MongoDB ObjectID (hex)
+            ///
+            /// - Remark: Generated from `#/components/schemas/Style/_id`.
+            public var _id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/Style/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Style/aliases`.
+            public var aliases: [Swift.String]?
+            /// - Remark: Generated from `#/components/schemas/Style/relay`.
+            public var relay: Swift.Bool?
+            /// Creates a new `Style`.
+            ///
+            /// - Parameters:
+            ///   - _id: MongoDB ObjectID (hex)
+            ///   - name:
+            ///   - aliases:
+            ///   - relay:
+            public init(
+                _id: Swift.String,
+                name: Swift.String? = nil,
+                aliases: [Swift.String]? = nil,
+                relay: Swift.Bool? = nil
+            ) {
+                self._id = _id
+                self.name = name
+                self.aliases = aliases
+                self.relay = relay
+            }
+            public enum CodingKeys: String, CodingKey {
+                case _id
+                case name
+                case aliases
+                case relay
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/EventFinal`.
+        public struct EventFinal: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/EventFinal/is_prelim`.
+            public var isPrelim: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/EventFinal/is_final`.
+            public var isFinal: Swift.Bool?
+            /// - Remark: Generated from `#/components/schemas/EventFinal/name`.
+            public var name: Swift.String?
+            /// Creates a new `EventFinal`.
+            ///
+            /// - Parameters:
+            ///   - isPrelim:
+            ///   - isFinal:
+            ///   - name:
+            public init(
+                isPrelim: Swift.Bool? = nil,
+                isFinal: Swift.Bool? = nil,
+                name: Swift.String? = nil
+            ) {
+                self.isPrelim = isPrelim
+                self.isFinal = isFinal
+                self.name = name
+            }
+            public enum CodingKeys: String, CodingKey {
+                case isPrelim = "is_prelim"
+                case isFinal = "is_final"
+                case name
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MeetingPart`.
+        public struct MeetingPart: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MeetingPart/number`.
+            public var number: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/MeetingPart/name`.
+            public var name: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/MeetingPart/events`.
+            public var events: [Components.Schemas.Event]?
+            /// Creates a new `MeetingPart`.
+            ///
+            /// - Parameters:
+            ///   - number:
+            ///   - name:
+            ///   - events:
+            public init(
+                number: Swift.Int? = nil,
+                name: Swift.String? = nil,
+                events: [Components.Schemas.Event]? = nil
+            ) {
+                self.number = number
+                self.name = name
+                self.events = events
+            }
+            public enum CodingKeys: String, CodingKey {
+                case number
+                case name
+                case events
+            }
+        }
     }
 }

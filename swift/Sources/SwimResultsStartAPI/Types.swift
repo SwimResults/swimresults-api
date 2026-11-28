@@ -114,6 +114,34 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /heat/{id}/time`.
     /// - Remark: Generated from `#/paths//heat/{id}/time/post(updateHeatTime)`.
     func updateHeatTime(_ input: Operations.UpdateHeatTime.Input) async throws -> Operations.UpdateHeatTime.Output
+    /// Live status of a meeting
+    ///
+    /// Public — no authentication required. One status for the live bar, the live screen and the live notifications of all apps. The server decides the status `type` from the heat times; clients translate and format it (times in `time_zone`, ages against `server_time`).
+    ///
+    /// - Remark: HTTP `GET /live/meet/{meet_id}`.
+    /// - Remark: Generated from `#/paths//live/meet/{meet_id}/get(getLiveStatus)`.
+    func getLiveStatus(_ input: Operations.GetLiveStatus.Input) async throws -> Operations.GetLiveStatus.Output
+    /// Record that timing data was received
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+    ///
+    /// - Remark: HTTP `POST /live/meet/{meet_id}/data`.
+    /// - Remark: Generated from `#/paths//live/meet/{meet_id}/data/post(recordLiveData)`.
+    func recordLiveData(_ input: Operations.RecordLiveData.Input) async throws -> Operations.RecordLiveData.Output
+    /// Set the manual live message
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+    ///
+    /// - Remark: HTTP `PUT /live/meet/{meet_id}/message`.
+    /// - Remark: Generated from `#/paths//live/meet/{meet_id}/message/put(setLiveMessage)`.
+    func setLiveMessage(_ input: Operations.SetLiveMessage.Input) async throws -> Operations.SetLiveMessage.Output
+    /// Clear the manual live message
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// - Remark: HTTP `DELETE /live/meet/{meet_id}/message`.
+    /// - Remark: Generated from `#/paths//live/meet/{meet_id}/message/delete(clearLiveMessage)`.
+    func clearLiveMessage(_ input: Operations.ClearLiveMessage.Input) async throws -> Operations.ClearLiveMessage.Output
     /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `POST /rank/import`.
@@ -555,6 +583,70 @@ extension APIProtocol {
             path: path,
             headers: headers,
             body: body
+        ))
+    }
+    /// Live status of a meeting
+    ///
+    /// Public — no authentication required. One status for the live bar, the live screen and the live notifications of all apps. The server decides the status `type` from the heat times; clients translate and format it (times in `time_zone`, ages against `server_time`).
+    ///
+    /// - Remark: HTTP `GET /live/meet/{meet_id}`.
+    /// - Remark: Generated from `#/paths//live/meet/{meet_id}/get(getLiveStatus)`.
+    public func getLiveStatus(
+        path: Operations.GetLiveStatus.Input.Path,
+        headers: Operations.GetLiveStatus.Input.Headers = .init()
+    ) async throws -> Operations.GetLiveStatus.Output {
+        try await getLiveStatus(Operations.GetLiveStatus.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Record that timing data was received
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Called by import-service for every timing request (including pings); sets `last_data_at` to the server time.
+    ///
+    /// - Remark: HTTP `POST /live/meet/{meet_id}/data`.
+    /// - Remark: Generated from `#/paths//live/meet/{meet_id}/data/post(recordLiveData)`.
+    public func recordLiveData(
+        path: Operations.RecordLiveData.Input.Path,
+        headers: Operations.RecordLiveData.Input.Headers = .init(),
+        body: Operations.RecordLiveData.Input.Body
+    ) async throws -> Operations.RecordLiveData.Output {
+        try await recordLiveData(Operations.RecordLiveData.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Set the manual live message
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. Replaces the current manual message. Responds with the updated live status.
+    ///
+    /// - Remark: HTTP `PUT /live/meet/{meet_id}/message`.
+    /// - Remark: Generated from `#/paths//live/meet/{meet_id}/message/put(setLiveMessage)`.
+    public func setLiveMessage(
+        path: Operations.SetLiveMessage.Input.Path,
+        headers: Operations.SetLiveMessage.Input.Headers = .init(),
+        body: Operations.SetLiveMessage.Input.Body
+    ) async throws -> Operations.SetLiveMessage.Output {
+        try await setLiveMessage(Operations.SetLiveMessage.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Clear the manual live message
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// - Remark: HTTP `DELETE /live/meet/{meet_id}/message`.
+    /// - Remark: Generated from `#/paths//live/meet/{meet_id}/message/delete(clearLiveMessage)`.
+    public func clearLiveMessage(
+        path: Operations.ClearLiveMessage.Input.Path,
+        headers: Operations.ClearLiveMessage.Input.Headers = .init()
+    ) async throws -> Operations.ClearLiveMessage.Output {
+        try await clearLiveMessage(Operations.ClearLiveMessage.Input(
+            path: path,
+            headers: headers
         ))
     }
     /// Requires Keycloak realm role `admin` (or the service key).

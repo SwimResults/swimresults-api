@@ -66,7 +66,7 @@ interface HeatApi {
     /**
      * GET heat/meet/{meet_id}/current_next
      * 
-     * Public — no authentication required.
+     * Public — no authentication required. Without a current heat, &#x60;next&#x60; is the meeting&#39;s first heat by &#x60;start_estimation&#x60;. Superseded for live bars by &#x60;GET /live/meet/{meet_id}&#x60;; kept for other consumers and as the apps&#39; fallback.
      * Responses:
      *  - 200: OK
      *  - 400: Bad Request

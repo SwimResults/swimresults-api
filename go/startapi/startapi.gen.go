@@ -1441,7 +1441,7 @@ type ClientInterface interface {
 
 	// GetCurrentNextHeat performs a GET /heat/meet/{meet_id}/current_next (the `GetCurrentNextHeat` operationId) request.
 	//
-	// Public — no authentication required.
+	// Public — no authentication required. Without a current heat, `next` is the meeting's first heat by `start_estimation`. Superseded for live bars by `GET /live/meet/{meet_id}`; kept for other consumers and as the apps' fallback.
 	GetCurrentNextHeat(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteHeatsByMeetingAndEvent performs a DELETE /heat/meet/{meet_id}/event/{event_id} (the `DeleteHeatsByMeetingAndEvent` operationId) request.
@@ -2029,7 +2029,7 @@ func (c *Client) GetCurrentHeat(ctx context.Context, meetId string, reqEditors .
 
 // GetCurrentNextHeat performs a GET /heat/meet/{meet_id}/current_next (the `GetCurrentNextHeat` operationId) request.
 //
-// Public — no authentication required.
+// Public — no authentication required. Without a current heat, `next` is the meeting's first heat by `start_estimation`. Superseded for live bars by `GET /live/meet/{meet_id}`; kept for other consumers and as the apps' fallback.
 func (c *Client) GetCurrentNextHeat(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetCurrentNextHeatRequest(c.Server, meetId)
 	if err != nil {
@@ -5490,7 +5490,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetCurrentNextHeatWithResponse performs a GET /heat/meet/{meet_id}/current_next (the `GetCurrentNextHeat` operationId) request.
 	//
-	// Public — no authentication required.
+	// Public — no authentication required. Without a current heat, `next` is the meeting's first heat by `start_estimation`. Superseded for live bars by `GET /live/meet/{meet_id}`; kept for other consumers and as the apps' fallback.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetCurrentNextHeatWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetCurrentNextHeatResponse, error)
@@ -9236,7 +9236,7 @@ func (c *ClientWithResponses) GetCurrentHeatWithResponse(ctx context.Context, me
 
 // GetCurrentNextHeatWithResponse performs a GET /heat/meet/{meet_id}/current_next (the `GetCurrentNextHeat` operationId) request.
 //
-// Public — no authentication required.
+// Public — no authentication required. Without a current heat, `next` is the meeting's first heat by `start_estimation`. Superseded for live bars by `GET /live/meet/{meet_id}`; kept for other consumers and as the apps' fallback.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetCurrentNextHeatWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetCurrentNextHeatResponse, error) {

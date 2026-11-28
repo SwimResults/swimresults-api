@@ -59,7 +59,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /heat/meet/{meet_id}/current`.
     /// - Remark: Generated from `#/paths//heat/meet/{meet_id}/current/get(getCurrentHeat)`.
     func getCurrentHeat(_ input: Operations.GetCurrentHeat.Input) async throws -> Operations.GetCurrentHeat.Output
-    /// Public — no authentication required.
+    /// Public — no authentication required. Without a current heat, `next` is the meeting's first heat by `start_estimation`. Superseded for live bars by `GET /live/meet/{meet_id}`; kept for other consumers and as the apps' fallback.
     ///
     /// - Remark: HTTP `GET /heat/meet/{meet_id}/current_next`.
     /// - Remark: Generated from `#/paths//heat/meet/{meet_id}/current_next/get(getCurrentNextHeat)`.
@@ -438,7 +438,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Public — no authentication required.
+    /// Public — no authentication required. Without a current heat, `next` is the meeting's first heat by `start_estimation`. Superseded for live bars by `GET /live/meet/{meet_id}`; kept for other consumers and as the apps' fallback.
     ///
     /// - Remark: HTTP `GET /heat/meet/{meet_id}/current_next`.
     /// - Remark: Generated from `#/paths//heat/meet/{meet_id}/current_next/get(getCurrentNextHeat)`.

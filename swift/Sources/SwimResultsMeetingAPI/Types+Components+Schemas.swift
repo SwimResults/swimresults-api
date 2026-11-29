@@ -708,6 +708,8 @@ extension Components {
             public var tags: [Swift.String]?
             /// - Remark: Generated from `#/components/schemas/Meeting/state`.
             public var state: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Meeting/course`.
+            public var course: Components.Schemas.Course?
             /// - Remark: Generated from `#/components/schemas/Meeting/unpublished`.
             public var unpublished: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/Meeting/meet_id`.
@@ -734,6 +736,7 @@ extension Components {
             ///   - warnings:
             ///   - tags:
             ///   - state:
+            ///   - course:
             ///   - unpublished:
             ///   - meetId:
             ///   - data:
@@ -752,6 +755,7 @@ extension Components {
                 warnings: [Swift.String]? = nil,
                 tags: [Swift.String]? = nil,
                 state: Swift.String? = nil,
+                course: Components.Schemas.Course? = nil,
                 unpublished: Swift.Bool? = nil,
                 meetId: Swift.String? = nil,
                 data: Components.Schemas.MeetingData,
@@ -770,6 +774,7 @@ extension Components {
                 self.warnings = warnings
                 self.tags = tags
                 self.state = state
+                self.course = course
                 self.unpublished = unpublished
                 self.meetId = meetId
                 self.data = data
@@ -789,6 +794,7 @@ extension Components {
                 case warnings
                 case tags
                 case state
+                case course
                 case unpublished
                 case meetId = "meet_id"
                 case data
@@ -796,6 +802,13 @@ extension Components {
                 case addedAt = "added_at"
                 case updatedAt = "updated_at"
             }
+        }
+        /// Pool length of a meeting: `LCM` long course (50 m), `SCM` short course (25 m). Selects the base times for World Aquatics points. Absent when not set.
+        ///
+        /// - Remark: Generated from `#/components/schemas/Course`.
+        @frozen public enum Course: String, Codable, Hashable, Sendable, CaseIterable {
+            case lcm = "LCM"
+            case scm = "SCM"
         }
         /// - Remark: Generated from `#/components/schemas/MeetingSeries`.
         public struct MeetingSeries: Codable, Hashable, Sendable {

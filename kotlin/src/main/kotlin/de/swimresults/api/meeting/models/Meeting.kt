@@ -23,6 +23,7 @@
 
 package de.swimresults.api.meeting.models
 
+import de.swimresults.api.meeting.models.Course
 import de.swimresults.api.meeting.models.Location
 import de.swimresults.api.meeting.models.MeetingData
 import de.swimresults.api.meeting.models.MeetingLayout
@@ -46,6 +47,7 @@ import com.google.gson.annotations.SerializedName
  * @param warnings
  * @param tags
  * @param state
+ * @param course
  * @param unpublished
  * @param meetId
  */
@@ -99,6 +101,9 @@ data class Meeting (
 
     @SerializedName("state")
     val state: kotlin.String? = null,
+
+    @SerializedName("course")
+    val course: Course? = null,
 
     @SerializedName("unpublished")
     val unpublished: kotlin.Boolean? = null,

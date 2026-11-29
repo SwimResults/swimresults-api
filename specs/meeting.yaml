@@ -1336,6 +1336,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Meeting'
+        "400":
+          description: Bad Request (invalid `course`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         "500":
           description: Internal Server Error
           content:
@@ -1364,6 +1370,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Meeting'
+        "400":
+          description: Bad Request (invalid `course`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         "404":
           description: Not Found
           content:
@@ -2189,6 +2201,8 @@ components:
           nullable: true
         state:
           type: string
+        course:
+          $ref: '#/components/schemas/Course'
         unpublished:
           type: boolean
         meet_id:
@@ -2214,6 +2228,14 @@ components:
         - layout
         - added_at
         - updated_at
+    Course:
+      type: string
+      description: >-
+        Pool length of a meeting: `LCM` long course (50 m), `SCM` short course (25 m). Selects the base times for
+        World Aquatics points. Absent when not set.
+      enum:
+        - LCM
+        - SCM
     MeetingSeries:
       type: object
       properties:

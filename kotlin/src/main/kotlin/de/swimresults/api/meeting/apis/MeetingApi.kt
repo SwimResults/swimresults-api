@@ -16,6 +16,7 @@ interface MeetingApi {
      * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; (any meeting), or the service key.
      * Responses:
      *  - 200: OK
+     *  - 400: Bad Request (invalid `course`)
      *  - 500: Internal Server Error
      *
      * @param meeting 
@@ -103,6 +104,7 @@ interface MeetingApi {
      * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; (any meeting), or the service key.
      * Responses:
      *  - 200: OK
+     *  - 400: Bad Request (invalid `course`)
      *  - 404: Not Found
      *  - 500: Internal Server Error
      *

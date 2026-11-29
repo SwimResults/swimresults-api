@@ -758,6 +758,7 @@ export interface components {
             warnings?: string[] | null;
             tags?: string[] | null;
             state?: string;
+            course?: components["schemas"]["Course"];
             unpublished?: boolean;
             meet_id?: string;
             data: components["schemas"]["MeetingData"];
@@ -767,6 +768,11 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        /**
+         * @description Pool length of a meeting: `LCM` long course (50 m), `SCM` short course (25 m). Selects the base times for World Aquatics points. Absent when not set.
+         * @enum {string}
+         */
+        Course: "LCM" | "SCM";
         MeetingSeries: {
             /** @description MongoDB ObjectID (hex) */
             _id: string;
@@ -836,6 +842,7 @@ export type Incident = components['schemas']['Incident'];
 export type IncidentDateRequest = components['schemas']['IncidentDateRequest'];
 export type Location = components['schemas']['Location'];
 export type Meeting = components['schemas']['Meeting'];
+export type Course = components['schemas']['Course'];
 export type MeetingSeries = components['schemas']['MeetingSeries'];
 export type MeetingData = components['schemas']['MeetingData'];
 export type Sponsor = components['schemas']['Sponsor'];
@@ -2361,6 +2368,15 @@ export interface operations {
                     "application/json": components["schemas"]["Meeting"];
                 };
             };
+            /** @description Bad Request (invalid `course`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Not Found */
             404: {
                 headers: {
@@ -2401,6 +2417,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            /** @description Bad Request (invalid `course`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Internal Server Error */

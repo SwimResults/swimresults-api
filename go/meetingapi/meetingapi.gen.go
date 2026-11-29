@@ -17,6 +17,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for Course.
+const (
+	CourseLCM Course = "LCM"
+	CourseSCM Course = "SCM"
+)
+
+// Valid indicates whether the value is a known member of the Course enum.
+func (e Course) Valid() bool {
+	switch e {
+	case CourseLCM:
+		return true
+	case CourseSCM:
+		return true
+	default:
+		return false
+	}
+}
+
 // AgeGroup defines model for AgeGroup.
 type AgeGroup struct {
 	// Identifier MongoDB ObjectID (hex)
@@ -40,6 +58,9 @@ type ColorSet struct {
 	Primary   string `json:"primary,omitempty"`
 	Secondary string `json:"secondary,omitempty"`
 }
+
+// Course Pool length of a meeting: `LCM` long course (50 m), `SCM` short course (25 m). Selects the base times for World Aquatics points. Absent when not set.
+type Course string
 
 // Error defines model for Error.
 type Error struct {
@@ -139,15 +160,18 @@ type Location struct {
 // Meeting defines model for Meeting.
 type Meeting struct {
 	// Identifier MongoDB ObjectID (hex)
-	Identifier string        `json:"_id"`
-	AddedAt    time.Time     `json:"added_at"`
-	Data       MeetingData   `json:"data"`
-	DateEnd    time.Time     `json:"date_end"`
-	DateStart  time.Time     `json:"date_start"`
-	Iteration  int           `json:"iteration,omitempty"`
-	Layout     MeetingLayout `json:"layout"`
-	Location   Location      `json:"location"`
-	MeetId     string        `json:"meet_id,omitempty"`
+	Identifier string    `json:"_id"`
+	AddedAt    time.Time `json:"added_at"`
+
+	// Course Pool length of a meeting: `LCM` long course (50 m), `SCM` short course (25 m). Selects the base times for World Aquatics points. Absent when not set.
+	Course    Course        `json:"course,omitempty"`
+	Data      MeetingData   `json:"data"`
+	DateEnd   time.Time     `json:"date_end"`
+	DateStart time.Time     `json:"date_start"`
+	Iteration int           `json:"iteration,omitempty"`
+	Layout    MeetingLayout `json:"layout"`
+	Location  Location      `json:"location"`
+	MeetId    string        `json:"meet_id,omitempty"`
 
 	// Organizer MongoDB ObjectID (hex)
 	Organizer   string        `json:"organizer_id"`
@@ -6714,6 +6738,8 @@ type AddMeetingResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Meeting
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
 }
@@ -6721,6 +6747,11 @@ type AddMeetingResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r AddMeetingResponse) GetJSON200() *Meeting {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddMeetingResponse) GetJSON400() *Error {
+	return r.JSON400
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -6762,6 +6793,8 @@ type UpdateMeetingResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Meeting
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -6771,6 +6804,11 @@ type UpdateMeetingResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r UpdateMeetingResponse) GetJSON200() *Meeting {
 	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UpdateMeetingResponse) GetJSON400() *Error {
+	return r.JSON400
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -10037,6 +10075,13 @@ func ParseAddMeetingResponse(rsp *http.Response) (*AddMeetingResponse, error) {
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -10069,6 +10114,13 @@ func ParseUpdateMeetingResponse(rsp *http.Response) (*UpdateMeetingResponse, err
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error

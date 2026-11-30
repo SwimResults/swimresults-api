@@ -857,25 +857,33 @@ extension Components {
             public var dateStart: Foundation.Date
             /// - Remark: Generated from `#/components/schemas/MeetingIterationRequest/date_end`.
             public var dateEnd: Foundation.Date
+            /// Iteration of the new meeting. Absent: the series' highest iteration + 1, or none if no meeting of the series is numbered. `0`: no iteration.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeetingIterationRequest/iteration`.
+            public var iteration: Swift.Int?
             /// Creates a new `MeetingIterationRequest`.
             ///
             /// - Parameters:
             ///   - meetId: Id of the new meeting, e.g. `IESC26`.
             ///   - dateStart:
             ///   - dateEnd:
+            ///   - iteration: Iteration of the new meeting. Absent: the series' highest iteration + 1, or none if no meeting of the series is numbered. `0`: no iteration.
             public init(
                 meetId: Swift.String,
                 dateStart: Foundation.Date,
-                dateEnd: Foundation.Date
+                dateEnd: Foundation.Date,
+                iteration: Swift.Int? = nil
             ) {
                 self.meetId = meetId
                 self.dateStart = dateStart
                 self.dateEnd = dateEnd
+                self.iteration = iteration
             }
             public enum CodingKeys: String, CodingKey {
                 case meetId = "meet_id"
                 case dateStart = "date_start"
                 case dateEnd = "date_end"
+                case iteration
             }
         }
         /// - Remark: Generated from `#/components/schemas/MeetingApprovalRequest`.

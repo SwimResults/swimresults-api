@@ -273,6 +273,9 @@ type MeetingIterationRequest struct {
 	DateEnd   time.Time `json:"date_end"`
 	DateStart time.Time `json:"date_start"`
 
+	// Iteration Iteration of the new meeting. Absent: the series' highest iteration + 1, or none if no meeting of the series is numbered. `0`: no iteration.
+	Iteration int `json:"iteration,omitempty"`
+
 	// MeetId Id of the new meeting, e.g. `IESC26`.
 	MeetId string `json:"meet_id"`
 }
@@ -793,13 +796,13 @@ type ClientInterface interface {
 	// AddMeetingWithBody performs a POST /meeting (the `AddMeeting` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 	AddMeetingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddMeeting performs a POST /meeting (the `AddMeeting` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 	AddMeeting(ctx context.Context, body AddMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateMeetingWithBody performs a PUT /meeting (the `UpdateMeeting` operationId) request,
@@ -817,13 +820,13 @@ type ClientInterface interface {
 	// SetMeetingApprovalWithBody performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
 	SetMeetingApprovalWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetMeetingApproval performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
 	SetMeetingApproval(ctx context.Context, id ObjectId, body SetMeetingApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMeetingWithDateBetween performs a GET /meeting/between/{date_start}/{date_end} (the `GetMeetingWithDateBetween` operationId) request.
@@ -834,13 +837,13 @@ type ClientInterface interface {
 	// AddMeetingIterationWithBody performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
 	AddMeetingIterationWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddMeetingIteration performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
 	AddMeetingIteration(ctx context.Context, id ObjectId, body AddMeetingIterationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetManageableMeetings performs a GET /meeting/manage (the `GetManageableMeetings` operationId) request.
@@ -1788,7 +1791,7 @@ func (c *Client) GetMeetings(ctx context.Context, params *GetMeetingsParams, req
 // AddMeetingWithBody performs a POST /meeting (the `AddMeeting` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 func (c *Client) AddMeetingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddMeetingRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -1804,7 +1807,7 @@ func (c *Client) AddMeetingWithBody(ctx context.Context, contentType string, bod
 // AddMeeting performs a POST /meeting (the `AddMeeting` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 func (c *Client) AddMeeting(ctx context.Context, body AddMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddMeetingRequest(c.Server, body)
 	if err != nil {
@@ -1852,7 +1855,7 @@ func (c *Client) UpdateMeeting(ctx context.Context, body UpdateMeetingJSONReques
 // SetMeetingApprovalWithBody performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
 func (c *Client) SetMeetingApprovalWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetMeetingApprovalRequestWithBody(c.Server, id, contentType, body)
 	if err != nil {
@@ -1868,7 +1871,7 @@ func (c *Client) SetMeetingApprovalWithBody(ctx context.Context, id ObjectId, co
 // SetMeetingApproval performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
 func (c *Client) SetMeetingApproval(ctx context.Context, id ObjectId, body SetMeetingApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetMeetingApprovalRequest(c.Server, id, body)
 	if err != nil {
@@ -1899,7 +1902,7 @@ func (c *Client) GetMeetingWithDateBetween(ctx context.Context, dateStart string
 // AddMeetingIterationWithBody performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
 func (c *Client) AddMeetingIterationWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddMeetingIterationRequestWithBody(c.Server, id, contentType, body)
 	if err != nil {
@@ -1915,7 +1918,7 @@ func (c *Client) AddMeetingIterationWithBody(ctx context.Context, id ObjectId, c
 // AddMeetingIteration performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
 func (c *Client) AddMeetingIteration(ctx context.Context, id ObjectId, body AddMeetingIterationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddMeetingIterationRequest(c.Server, id, body)
 	if err != nil {
@@ -4845,7 +4848,7 @@ type ClientWithResponsesInterface interface {
 	// AddMeetingWithBodyWithResponse performs a POST /meeting (the `AddMeeting` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	AddMeetingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMeetingResponse, error)
@@ -4853,7 +4856,7 @@ type ClientWithResponsesInterface interface {
 	// AddMeetingWithResponse performs a POST /meeting (the `AddMeeting` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 	AddMeetingWithResponse(ctx context.Context, body AddMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMeetingResponse, error)
 
 	// UpdateMeetingWithBodyWithResponse performs a PUT /meeting (the `UpdateMeeting` operationId) request,
@@ -4873,7 +4876,7 @@ type ClientWithResponsesInterface interface {
 	// SetMeetingApprovalWithBodyWithResponse performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	SetMeetingApprovalWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMeetingApprovalResponse, error)
@@ -4881,7 +4884,7 @@ type ClientWithResponsesInterface interface {
 	// SetMeetingApprovalWithResponse performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
 	SetMeetingApprovalWithResponse(ctx context.Context, id ObjectId, body SetMeetingApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMeetingApprovalResponse, error)
 
 	// GetMeetingWithDateBetweenWithResponse performs a GET /meeting/between/{date_start}/{date_end} (the `GetMeetingWithDateBetween` operationId) request.
@@ -4894,7 +4897,7 @@ type ClientWithResponsesInterface interface {
 	// AddMeetingIterationWithBodyWithResponse performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	AddMeetingIterationWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMeetingIterationResponse, error)
@@ -4902,7 +4905,7 @@ type ClientWithResponsesInterface interface {
 	// AddMeetingIterationWithResponse performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
 	AddMeetingIterationWithResponse(ctx context.Context, id ObjectId, body AddMeetingIterationJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMeetingIterationResponse, error)
 
 	// GetManageableMeetingsWithResponse performs a GET /meeting/manage (the `GetManageableMeetings` operationId) request.
@@ -8876,7 +8879,7 @@ func (c *ClientWithResponses) GetMeetingsWithResponse(ctx context.Context, param
 // AddMeetingWithBodyWithResponse performs a POST /meeting (the `AddMeeting` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) AddMeetingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMeetingResponse, error) {
@@ -8890,7 +8893,7 @@ func (c *ClientWithResponses) AddMeetingWithBodyWithResponse(ctx context.Context
 // AddMeetingWithResponse performs a POST /meeting (the `AddMeeting` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 func (c *ClientWithResponses) AddMeetingWithResponse(ctx context.Context, body AddMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMeetingResponse, error) {
 	rsp, err := c.AddMeeting(ctx, body, reqEditors...)
 	if err != nil {
@@ -8928,7 +8931,7 @@ func (c *ClientWithResponses) UpdateMeetingWithResponse(ctx context.Context, bod
 // SetMeetingApprovalWithBodyWithResponse performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) SetMeetingApprovalWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMeetingApprovalResponse, error) {
@@ -8942,7 +8945,7 @@ func (c *ClientWithResponses) SetMeetingApprovalWithBodyWithResponse(ctx context
 // SetMeetingApprovalWithResponse performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
 func (c *ClientWithResponses) SetMeetingApprovalWithResponse(ctx context.Context, id ObjectId, body SetMeetingApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMeetingApprovalResponse, error) {
 	rsp, err := c.SetMeetingApproval(ctx, id, body, reqEditors...)
 	if err != nil {
@@ -8967,7 +8970,7 @@ func (c *ClientWithResponses) GetMeetingWithDateBetweenWithResponse(ctx context.
 // AddMeetingIterationWithBodyWithResponse performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) AddMeetingIterationWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMeetingIterationResponse, error) {
@@ -8981,7 +8984,7 @@ func (c *ClientWithResponses) AddMeetingIterationWithBodyWithResponse(ctx contex
 // AddMeetingIterationWithResponse performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
 func (c *ClientWithResponses) AddMeetingIterationWithResponse(ctx context.Context, id ObjectId, body AddMeetingIterationJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMeetingIterationResponse, error) {
 	rsp, err := c.AddMeetingIteration(ctx, id, body, reqEditors...)
 	if err != nil {

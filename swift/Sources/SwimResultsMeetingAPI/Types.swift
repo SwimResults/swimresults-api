@@ -209,7 +209,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /meeting`.
     /// - Remark: Generated from `#/paths//meeting/get(getMeetings)`.
     func getMeetings(_ input: Operations.GetMeetings.Input) async throws -> Operations.GetMeetings.Output
-    /// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+    /// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
     ///
     /// - Remark: HTTP `POST /meeting`.
     /// - Remark: Generated from `#/paths//meeting/post(addMeeting)`.
@@ -244,12 +244,12 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /meeting/manage`.
     /// - Remark: Generated from `#/paths//meeting/manage/get(getManageableMeetings)`.
     func getManageableMeetings(_ input: Operations.GetManageableMeetings.Input) async throws -> Operations.GetManageableMeetings.Output
-    /// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+    /// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
     ///
     /// - Remark: HTTP `POST /meeting/iteration/{id}`.
     /// - Remark: Generated from `#/paths//meeting/iteration/{id}/post(addMeetingIteration)`.
     func addMeetingIteration(_ input: Operations.AddMeetingIteration.Input) async throws -> Operations.AddMeetingIteration.Output
-    /// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+    /// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
     ///
     /// - Remark: HTTP `PUT /meeting/approval/{id}`.
     /// - Remark: Generated from `#/paths//meeting/approval/{id}/put(setMeetingApproval)`.
@@ -801,7 +801,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
+    /// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
     ///
     /// - Remark: HTTP `POST /meeting`.
     /// - Remark: Generated from `#/paths//meeting/post(addMeeting)`.
@@ -886,7 +886,7 @@ extension APIProtocol {
     public func getManageableMeetings(headers: Operations.GetManageableMeetings.Input.Headers = .init()) async throws -> Operations.GetManageableMeetings.Output {
         try await getManageableMeetings(Operations.GetManageableMeetings.Input(headers: headers))
     }
-    /// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+    /// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
     ///
     /// - Remark: HTTP `POST /meeting/iteration/{id}`.
     /// - Remark: Generated from `#/paths//meeting/iteration/{id}/post(addMeetingIteration)`.
@@ -901,7 +901,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+    /// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
     ///
     /// - Remark: HTTP `PUT /meeting/approval/{id}`.
     /// - Remark: Generated from `#/paths//meeting/approval/{id}/put(setMeetingApproval)`.

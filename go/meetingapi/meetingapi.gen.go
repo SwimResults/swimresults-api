@@ -35,6 +35,45 @@ func (e Course) Valid() bool {
 	}
 }
 
+// Defines values for MeetingApproval.
+const (
+	MeetingApprovalAPPROVED MeetingApproval = "APPROVED"
+	MeetingApprovalPENDING  MeetingApproval = "PENDING"
+	MeetingApprovalREJECTED MeetingApproval = "REJECTED"
+)
+
+// Valid indicates whether the value is a known member of the MeetingApproval enum.
+func (e MeetingApproval) Valid() bool {
+	switch e {
+	case MeetingApprovalAPPROVED:
+		return true
+	case MeetingApprovalPENDING:
+		return true
+	case MeetingApprovalREJECTED:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MeetingApprovalRequestApproval.
+const (
+	MeetingApprovalRequestApprovalAPPROVED MeetingApprovalRequestApproval = "APPROVED"
+	MeetingApprovalRequestApprovalREJECTED MeetingApprovalRequestApproval = "REJECTED"
+)
+
+// Valid indicates whether the value is a known member of the MeetingApprovalRequestApproval enum.
+func (e MeetingApprovalRequestApproval) Valid() bool {
+	switch e {
+	case MeetingApprovalRequestApprovalAPPROVED:
+		return true
+	case MeetingApprovalRequestApprovalREJECTED:
+		return true
+	default:
+		return false
+	}
+}
+
 // AgeGroup defines model for AgeGroup.
 type AgeGroup struct {
 	// Identifier MongoDB ObjectID (hex)
@@ -163,8 +202,21 @@ type Meeting struct {
 	Identifier string    `json:"_id"`
 	AddedAt    time.Time `json:"added_at"`
 
+	// Approval Review state of a meeting. New meetings start as `PENDING` and are hidden from the public lists until an admin sets `APPROVED`. Absent means `APPROVED` (meetings created before the review existed).
+	Approval MeetingApproval `json:"approval,omitempty"`
+
+	// ApprovalNote Admin's note on approval or rejection, e.g. the reason for a rejection.
+	ApprovalNote string    `json:"approval_note,omitempty"`
+	ApprovedAt   time.Time `json:"approved_at,omitempty"`
+
+	// ApprovedBy Keycloak user id (`sub`) of the admin who approved or rejected the meeting.
+	ApprovedBy string `json:"approved_by,omitempty"`
+
 	// Course Pool length of a meeting: `LCM` long course (50 m), `SCM` short course (25 m). Selects the base times for World Aquatics points. Absent when not set.
-	Course    Course        `json:"course,omitempty"`
+	Course Course `json:"course,omitempty"`
+
+	// CreatedBy Keycloak user id (`sub`) of the manager who created the meeting. Set by the server.
+	CreatedBy string        `json:"created_by,omitempty"`
 	Data      MeetingData   `json:"data"`
 	DateEnd   time.Time     `json:"date_end"`
 	DateStart time.Time     `json:"date_start"`
@@ -184,6 +236,20 @@ type Meeting struct {
 	Warnings    []string      `json:"warnings,omitempty"`
 }
 
+// MeetingApproval Review state of a meeting. New meetings start as `PENDING` and are hidden from the public lists until an admin sets `APPROVED`. Absent means `APPROVED` (meetings created before the review existed).
+type MeetingApproval string
+
+// MeetingApprovalRequest defines model for MeetingApprovalRequest.
+type MeetingApprovalRequest struct {
+	Approval MeetingApprovalRequestApproval `json:"approval"`
+
+	// Note Shown to the meeting's managers, e.g. the reason for a rejection.
+	Note string `json:"note,omitempty"`
+}
+
+// MeetingApprovalRequestApproval defines model for MeetingApprovalRequest.Approval.
+type MeetingApprovalRequestApproval string
+
 // MeetingData defines model for MeetingData.
 type MeetingData struct {
 	FacebookUrl             string    `json:"facebook_url,omitempty"`
@@ -200,6 +266,15 @@ type MeetingData struct {
 	StreamEmbedUrl          string    `json:"stream_embed_url,omitempty"`
 	StreamUrl               string    `json:"stream_url,omitempty"`
 	WebsiteUrl              string    `json:"website_url,omitempty"`
+}
+
+// MeetingIterationRequest defines model for MeetingIterationRequest.
+type MeetingIterationRequest struct {
+	DateEnd   time.Time `json:"date_end"`
+	DateStart time.Time `json:"date_start"`
+
+	// MeetId Id of the new meeting, e.g. `IESC26`.
+	MeetId string `json:"meet_id"`
 }
 
 // MeetingLayout defines model for MeetingLayout.
@@ -324,6 +399,12 @@ type AddMeetingJSONRequestBody = Meeting
 
 // UpdateMeetingJSONRequestBody defines body for UpdateMeeting for application/json ContentType.
 type UpdateMeetingJSONRequestBody = Meeting
+
+// SetMeetingApprovalJSONRequestBody defines body for SetMeetingApproval for application/json ContentType.
+type SetMeetingApprovalJSONRequestBody = MeetingApprovalRequest
+
+// AddMeetingIterationJSONRequestBody defines body for AddMeetingIteration for application/json ContentType.
+type AddMeetingIterationJSONRequestBody = MeetingIterationRequest
 
 // AddMeetingSeriesJSONRequestBody defines body for AddMeetingSeries for application/json ContentType.
 type AddMeetingSeriesJSONRequestBody = MeetingSeries
@@ -706,51 +787,80 @@ type ClientInterface interface {
 
 	// GetMeetings performs a GET /meeting (the `GetMeetings` operationId) request.
 	//
-	// Public — no authentication required.
+	// Public — no authentication required. Returns **approved** meetings only (`approval` absent or `APPROVED`), also for admins and service-key callers. Meetings a caller may manage, in any approval state: `GET /meeting/manage`.
 	GetMeetings(ctx context.Context, params *GetMeetingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddMeetingWithBody performs a POST /meeting (the `AddMeeting` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 	AddMeetingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddMeeting performs a POST /meeting (the `AddMeeting` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 	AddMeeting(ctx context.Context, body AddMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateMeetingWithBody performs a PUT /meeting (the `UpdateMeeting` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
 	UpdateMeetingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateMeeting performs a PUT /meeting (the `UpdateMeeting` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
 	UpdateMeeting(ctx context.Context, body UpdateMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMeetingApprovalWithBody performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+	SetMeetingApprovalWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetMeetingApproval performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+	SetMeetingApproval(ctx context.Context, id ObjectId, body SetMeetingApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMeetingWithDateBetween performs a GET /meeting/between/{date_start}/{date_end} (the `GetMeetingWithDateBetween` operationId) request.
 	//
 	// Public — no authentication required.
 	GetMeetingWithDateBetween(ctx context.Context, dateStart string, dateEnd string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AddMeetingIterationWithBody performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+	AddMeetingIterationWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddMeetingIteration performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+	AddMeetingIteration(ctx context.Context, id ObjectId, body AddMeetingIterationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetManageableMeetings performs a GET /meeting/manage (the `GetManageableMeetings` operationId) request.
+	//
+	// Requires realm role `manager` or `admin`. All meetings the caller may manage, in any approval state: admins get every meeting, managers those whose `meet_id` is in the token `events` claim. Newest first.
+	GetManageableMeetings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetMeetingByMeetId performs a GET /meeting/meet/{meet_id} (the `GetMeetingByMeetId` operationId) request.
 	//
-	// Public — no authentication required.
+	// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 	GetMeetingByMeetId(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveMeeting performs a DELETE /meeting/{id} (the `RemoveMeeting` operationId) request.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires realm role `manager` or `admin`, or the service key; the handler then checks the stored meeting: admins and service-key callers may delete any meeting, its managers only while it is `PENDING` or `REJECTED`. Also deletes the meeting's Keycloak group if this service created it.
 	RemoveMeeting(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMeeting performs a GET /meeting/{id} (the `GetMeeting` operationId) request.
 	//
-	// Public — no authentication required.
+	// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 	GetMeeting(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMeetingSeries performs a GET /meeting_series (the `GetMeetingSeries` operationId) request.
@@ -773,18 +883,18 @@ type ClientInterface interface {
 	// UpdateMeetingSeriesWithBody performs a PUT /meeting_series (the `UpdateMeetingSeries` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires Keycloak realm role `admin` (or the service key).
 	UpdateMeetingSeriesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateMeetingSeries performs a PUT /meeting_series (the `UpdateMeetingSeries` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires Keycloak realm role `admin` (or the service key).
 	UpdateMeetingSeries(ctx context.Context, body UpdateMeetingSeriesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveMeetingSeries performs a DELETE /meeting_series/{id} (the `RemoveMeetingSeries` operationId) request.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires Keycloak realm role `admin` (or the service key).
 	RemoveMeetingSeries(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMeetingSeriesById performs a GET /meeting_series/{id} (the `GetMeetingSeriesById` operationId) request.
@@ -1662,7 +1772,7 @@ func (c *Client) GetLocation(ctx context.Context, id ObjectId, reqEditors ...Req
 
 // GetMeetings performs a GET /meeting (the `GetMeetings` operationId) request.
 //
-// Public — no authentication required.
+// Public — no authentication required. Returns **approved** meetings only (`approval` absent or `APPROVED`), also for admins and service-key callers. Meetings a caller may manage, in any approval state: `GET /meeting/manage`.
 func (c *Client) GetMeetings(ctx context.Context, params *GetMeetingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMeetingsRequest(c.Server, params)
 	if err != nil {
@@ -1678,7 +1788,7 @@ func (c *Client) GetMeetings(ctx context.Context, params *GetMeetingsParams, req
 // AddMeetingWithBody performs a POST /meeting (the `AddMeeting` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 func (c *Client) AddMeetingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddMeetingRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -1694,7 +1804,7 @@ func (c *Client) AddMeetingWithBody(ctx context.Context, contentType string, bod
 // AddMeeting performs a POST /meeting (the `AddMeeting` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 func (c *Client) AddMeeting(ctx context.Context, body AddMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAddMeetingRequest(c.Server, body)
 	if err != nil {
@@ -1710,7 +1820,7 @@ func (c *Client) AddMeeting(ctx context.Context, body AddMeetingJSONRequestBody,
 // UpdateMeetingWithBody performs a PUT /meeting (the `UpdateMeeting` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
 func (c *Client) UpdateMeetingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMeetingRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -1726,9 +1836,41 @@ func (c *Client) UpdateMeetingWithBody(ctx context.Context, contentType string, 
 // UpdateMeeting performs a PUT /meeting (the `UpdateMeeting` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
 func (c *Client) UpdateMeeting(ctx context.Context, body UpdateMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMeetingRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMeetingApprovalWithBody performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request,
+// with any type of body and a specified content type.
+//
+// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+func (c *Client) SetMeetingApprovalWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMeetingApprovalRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetMeetingApproval performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+func (c *Client) SetMeetingApproval(ctx context.Context, id ObjectId, body SetMeetingApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetMeetingApprovalRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -1754,9 +1896,56 @@ func (c *Client) GetMeetingWithDateBetween(ctx context.Context, dateStart string
 	return c.Client.Do(req)
 }
 
+// AddMeetingIterationWithBody performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request,
+// with any type of body and a specified content type.
+//
+// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+func (c *Client) AddMeetingIterationWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddMeetingIterationRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AddMeetingIteration performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+func (c *Client) AddMeetingIteration(ctx context.Context, id ObjectId, body AddMeetingIterationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddMeetingIterationRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetManageableMeetings performs a GET /meeting/manage (the `GetManageableMeetings` operationId) request.
+//
+// Requires realm role `manager` or `admin`. All meetings the caller may manage, in any approval state: admins get every meeting, managers those whose `meet_id` is in the token `events` claim. Newest first.
+func (c *Client) GetManageableMeetings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetManageableMeetingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetMeetingByMeetId performs a GET /meeting/meet/{meet_id} (the `GetMeetingByMeetId` operationId) request.
 //
-// Public — no authentication required.
+// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 func (c *Client) GetMeetingByMeetId(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMeetingByMeetIdRequest(c.Server, meetId)
 	if err != nil {
@@ -1771,7 +1960,7 @@ func (c *Client) GetMeetingByMeetId(ctx context.Context, meetId string, reqEdito
 
 // RemoveMeeting performs a DELETE /meeting/{id} (the `RemoveMeeting` operationId) request.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires realm role `manager` or `admin`, or the service key; the handler then checks the stored meeting: admins and service-key callers may delete any meeting, its managers only while it is `PENDING` or `REJECTED`. Also deletes the meeting's Keycloak group if this service created it.
 func (c *Client) RemoveMeeting(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveMeetingRequest(c.Server, id)
 	if err != nil {
@@ -1786,7 +1975,7 @@ func (c *Client) RemoveMeeting(ctx context.Context, id ObjectId, reqEditors ...R
 
 // GetMeeting performs a GET /meeting/{id} (the `GetMeeting` operationId) request.
 //
-// Public — no authentication required.
+// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 func (c *Client) GetMeeting(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMeetingRequest(c.Server, id)
 	if err != nil {
@@ -1849,7 +2038,7 @@ func (c *Client) AddMeetingSeries(ctx context.Context, body AddMeetingSeriesJSON
 // UpdateMeetingSeriesWithBody performs a PUT /meeting_series (the `UpdateMeetingSeries` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires Keycloak realm role `admin` (or the service key).
 func (c *Client) UpdateMeetingSeriesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMeetingSeriesRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -1865,7 +2054,7 @@ func (c *Client) UpdateMeetingSeriesWithBody(ctx context.Context, contentType st
 // UpdateMeetingSeries performs a PUT /meeting_series (the `UpdateMeetingSeries` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires Keycloak realm role `admin` (or the service key).
 func (c *Client) UpdateMeetingSeries(ctx context.Context, body UpdateMeetingSeriesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateMeetingSeriesRequest(c.Server, body)
 	if err != nil {
@@ -1880,7 +2069,7 @@ func (c *Client) UpdateMeetingSeries(ctx context.Context, body UpdateMeetingSeri
 
 // RemoveMeetingSeries performs a DELETE /meeting_series/{id} (the `RemoveMeetingSeries` operationId) request.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires Keycloak realm role `admin` (or the service key).
 func (c *Client) RemoveMeetingSeries(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveMeetingSeriesRequest(c.Server, id)
 	if err != nil {
@@ -3583,6 +3772,53 @@ func NewUpdateMeetingRequestWithBody(server string, contentType string, body io.
 	return req, nil
 }
 
+// NewSetMeetingApprovalRequest calls the generic SetMeetingApproval builder with application/json body
+func NewSetMeetingApprovalRequest(server string, id ObjectId, body SetMeetingApprovalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetMeetingApprovalRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetMeetingApprovalRequestWithBody constructs an http.Request for the SetMeetingApproval method, with any body, and a specified content type
+func NewSetMeetingApprovalRequestWithBody(server string, id ObjectId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/meeting/approval/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetMeetingWithDateBetweenRequest constructs an http.Request for the GetMeetingWithDateBetween method
 func NewGetMeetingWithDateBetweenRequest(server string, dateStart string, dateEnd string) (*http.Request, error) {
 	var err error
@@ -3607,6 +3843,80 @@ func NewGetMeetingWithDateBetweenRequest(server string, dateStart string, dateEn
 	}
 
 	operationPath := fmt.Sprintf("/meeting/between/%s/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddMeetingIterationRequest calls the generic AddMeetingIteration builder with application/json body
+func NewAddMeetingIterationRequest(server string, id ObjectId, body AddMeetingIterationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAddMeetingIterationRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewAddMeetingIterationRequestWithBody constructs an http.Request for the AddMeetingIteration method, with any body, and a specified content type
+func NewAddMeetingIterationRequestWithBody(server string, id ObjectId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/meeting/iteration/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetManageableMeetingsRequest constructs an http.Request for the GetManageableMeetings method
+func NewGetManageableMeetingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/meeting/manage")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -4527,7 +4837,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetMeetingsWithResponse performs a GET /meeting (the `GetMeetings` operationId) request.
 	//
-	// Public — no authentication required.
+	// Public — no authentication required. Returns **approved** meetings only (`approval` absent or `APPROVED`), also for admins and service-key callers. Meetings a caller may manage, in any approval state: `GET /meeting/manage`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetMeetingsWithResponse(ctx context.Context, params *GetMeetingsParams, reqEditors ...RequestEditorFn) (*GetMeetingsResponse, error)
@@ -4535,7 +4845,7 @@ type ClientWithResponsesInterface interface {
 	// AddMeetingWithBodyWithResponse performs a POST /meeting (the `AddMeeting` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	AddMeetingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMeetingResponse, error)
@@ -4543,13 +4853,13 @@ type ClientWithResponsesInterface interface {
 	// AddMeetingWithResponse performs a POST /meeting (the `AddMeeting` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 	AddMeetingWithResponse(ctx context.Context, body AddMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMeetingResponse, error)
 
 	// UpdateMeetingWithBodyWithResponse performs a PUT /meeting (the `UpdateMeeting` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	UpdateMeetingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMeetingResponse, error)
@@ -4557,8 +4867,22 @@ type ClientWithResponsesInterface interface {
 	// UpdateMeetingWithResponse performs a PUT /meeting (the `UpdateMeeting` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
 	UpdateMeetingWithResponse(ctx context.Context, body UpdateMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeetingResponse, error)
+
+	// SetMeetingApprovalWithBodyWithResponse performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	SetMeetingApprovalWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMeetingApprovalResponse, error)
+
+	// SetMeetingApprovalWithResponse performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+	SetMeetingApprovalWithResponse(ctx context.Context, id ObjectId, body SetMeetingApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMeetingApprovalResponse, error)
 
 	// GetMeetingWithDateBetweenWithResponse performs a GET /meeting/between/{date_start}/{date_end} (the `GetMeetingWithDateBetween` operationId) request.
 	//
@@ -4567,23 +4891,44 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetMeetingWithDateBetweenWithResponse(ctx context.Context, dateStart string, dateEnd string, reqEditors ...RequestEditorFn) (*GetMeetingWithDateBetweenResponse, error)
 
+	// AddMeetingIterationWithBodyWithResponse performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+	//
+	// Returns a wrapper object for the known response body format(s).
+	AddMeetingIterationWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMeetingIterationResponse, error)
+
+	// AddMeetingIterationWithResponse performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+	AddMeetingIterationWithResponse(ctx context.Context, id ObjectId, body AddMeetingIterationJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMeetingIterationResponse, error)
+
+	// GetManageableMeetingsWithResponse performs a GET /meeting/manage (the `GetManageableMeetings` operationId) request.
+	//
+	// Requires realm role `manager` or `admin`. All meetings the caller may manage, in any approval state: admins get every meeting, managers those whose `meet_id` is in the token `events` claim. Newest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetManageableMeetingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetManageableMeetingsResponse, error)
+
 	// GetMeetingByMeetIdWithResponse performs a GET /meeting/meet/{meet_id} (the `GetMeetingByMeetId` operationId) request.
 	//
-	// Public — no authentication required.
+	// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetMeetingByMeetIdWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetMeetingByMeetIdResponse, error)
 
 	// RemoveMeetingWithResponse performs a DELETE /meeting/{id} (the `RemoveMeeting` operationId) request.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires realm role `manager` or `admin`, or the service key; the handler then checks the stored meeting: admins and service-key callers may delete any meeting, its managers only while it is `PENDING` or `REJECTED`. Also deletes the meeting's Keycloak group if this service created it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	RemoveMeetingWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*RemoveMeetingResponse, error)
 
 	// GetMeetingWithResponse performs a GET /meeting/{id} (the `GetMeeting` operationId) request.
 	//
-	// Public — no authentication required.
+	// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetMeetingWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*GetMeetingResponse, error)
@@ -4612,7 +4957,7 @@ type ClientWithResponsesInterface interface {
 	// UpdateMeetingSeriesWithBodyWithResponse performs a PUT /meeting_series (the `UpdateMeetingSeries` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires Keycloak realm role `admin` (or the service key).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	UpdateMeetingSeriesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMeetingSeriesResponse, error)
@@ -4620,12 +4965,12 @@ type ClientWithResponsesInterface interface {
 	// UpdateMeetingSeriesWithResponse performs a PUT /meeting_series (the `UpdateMeetingSeries` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires Keycloak realm role `admin` (or the service key).
 	UpdateMeetingSeriesWithResponse(ctx context.Context, body UpdateMeetingSeriesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeetingSeriesResponse, error)
 
 	// RemoveMeetingSeriesWithResponse performs a DELETE /meeting_series/{id} (the `RemoveMeetingSeries` operationId) request.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires Keycloak realm role `admin` (or the service key).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	RemoveMeetingSeriesWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*RemoveMeetingSeriesResponse, error)
@@ -6740,8 +7085,14 @@ type AddMeetingResponse struct {
 	JSON200 *Meeting
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -6754,9 +7105,24 @@ func (r AddMeetingResponse) GetJSON400() *Error {
 	return r.JSON400
 }
 
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AddMeetingResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r AddMeetingResponse) GetJSON500() *Error {
 	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r AddMeetingResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AddMeetingResponse) GetJSON503() *Error {
+	return r.JSON503
 }
 
 // GetBody returns the raw response body bytes
@@ -6850,6 +7216,68 @@ func (r UpdateMeetingResponse) ContentType() string {
 	return ""
 }
 
+type SetMeetingApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Meeting
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetMeetingApprovalResponse) GetJSON200() *Meeting {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetMeetingApprovalResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetMeetingApprovalResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetMeetingApprovalResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SetMeetingApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetMeetingApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetMeetingApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetMeetingApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetMeetingWithDateBetweenResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -6878,6 +7306,137 @@ func (r GetMeetingWithDateBetweenResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetMeetingWithDateBetweenResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AddMeetingIterationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Meeting
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AddMeetingIterationResponse) GetJSON200() *Meeting {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AddMeetingIterationResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AddMeetingIterationResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AddMeetingIterationResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r AddMeetingIterationResponse) GetJSON502() *Error {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AddMeetingIterationResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AddMeetingIterationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AddMeetingIterationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddMeetingIterationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AddMeetingIterationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetManageableMeetingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Meeting
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetManageableMeetingsResponse) GetJSON200() *[]Meeting {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetManageableMeetingsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetManageableMeetingsResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetManageableMeetingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetManageableMeetingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetManageableMeetingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetManageableMeetingsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -6944,6 +7503,8 @@ type RemoveMeetingResponse struct {
 	HTTPResponse *http.Response
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *Error
 }
@@ -6951,6 +7512,11 @@ type RemoveMeetingResponse struct {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r RemoveMeetingResponse) GetJSON400() *Error {
 	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r RemoveMeetingResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -8296,7 +8862,7 @@ func (c *ClientWithResponses) GetLocationWithResponse(ctx context.Context, id Ob
 
 // GetMeetingsWithResponse performs a GET /meeting (the `GetMeetings` operationId) request.
 //
-// Public — no authentication required.
+// Public — no authentication required. Returns **approved** meetings only (`approval` absent or `APPROVED`), also for admins and service-key callers. Meetings a caller may manage, in any approval state: `GET /meeting/manage`.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetMeetingsWithResponse(ctx context.Context, params *GetMeetingsParams, reqEditors ...RequestEditorFn) (*GetMeetingsResponse, error) {
@@ -8310,7 +8876,7 @@ func (c *ClientWithResponses) GetMeetingsWithResponse(ctx context.Context, param
 // AddMeetingWithBodyWithResponse performs a POST /meeting (the `AddMeeting` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) AddMeetingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMeetingResponse, error) {
@@ -8324,7 +8890,7 @@ func (c *ClientWithResponses) AddMeetingWithBodyWithResponse(ctx context.Context
 // AddMeetingWithResponse performs a POST /meeting (the `AddMeeting` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
 func (c *ClientWithResponses) AddMeetingWithResponse(ctx context.Context, body AddMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMeetingResponse, error) {
 	rsp, err := c.AddMeeting(ctx, body, reqEditors...)
 	if err != nil {
@@ -8336,7 +8902,7 @@ func (c *ClientWithResponses) AddMeetingWithResponse(ctx context.Context, body A
 // UpdateMeetingWithBodyWithResponse performs a PUT /meeting (the `UpdateMeeting` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) UpdateMeetingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMeetingResponse, error) {
@@ -8350,13 +8916,39 @@ func (c *ClientWithResponses) UpdateMeetingWithBodyWithResponse(ctx context.Cont
 // UpdateMeetingWithResponse performs a PUT /meeting (the `UpdateMeeting` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
 func (c *ClientWithResponses) UpdateMeetingWithResponse(ctx context.Context, body UpdateMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeetingResponse, error) {
 	rsp, err := c.UpdateMeeting(ctx, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseUpdateMeetingResponse(rsp)
+}
+
+// SetMeetingApprovalWithBodyWithResponse performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request,
+// with any type of body and a specified content type.
+//
+// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) SetMeetingApprovalWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetMeetingApprovalResponse, error) {
+	rsp, err := c.SetMeetingApprovalWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMeetingApprovalResponse(rsp)
+}
+
+// SetMeetingApprovalWithResponse performs a PUT /meeting/approval/{id} (the `SetMeetingApproval` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+func (c *ClientWithResponses) SetMeetingApprovalWithResponse(ctx context.Context, id ObjectId, body SetMeetingApprovalJSONRequestBody, reqEditors ...RequestEditorFn) (*SetMeetingApprovalResponse, error) {
+	rsp, err := c.SetMeetingApproval(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetMeetingApprovalResponse(rsp)
 }
 
 // GetMeetingWithDateBetweenWithResponse performs a GET /meeting/between/{date_start}/{date_end} (the `GetMeetingWithDateBetween` operationId) request.
@@ -8372,9 +8964,48 @@ func (c *ClientWithResponses) GetMeetingWithDateBetweenWithResponse(ctx context.
 	return ParseGetMeetingWithDateBetweenResponse(rsp)
 }
 
+// AddMeetingIterationWithBodyWithResponse performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request,
+// with any type of body and a specified content type.
+//
+// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) AddMeetingIterationWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddMeetingIterationResponse, error) {
+	rsp, err := c.AddMeetingIterationWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddMeetingIterationResponse(rsp)
+}
+
+// AddMeetingIterationWithResponse performs a POST /meeting/iteration/{id} (the `AddMeetingIteration` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+func (c *ClientWithResponses) AddMeetingIterationWithResponse(ctx context.Context, id ObjectId, body AddMeetingIterationJSONRequestBody, reqEditors ...RequestEditorFn) (*AddMeetingIterationResponse, error) {
+	rsp, err := c.AddMeetingIteration(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddMeetingIterationResponse(rsp)
+}
+
+// GetManageableMeetingsWithResponse performs a GET /meeting/manage (the `GetManageableMeetings` operationId) request.
+//
+// Requires realm role `manager` or `admin`. All meetings the caller may manage, in any approval state: admins get every meeting, managers those whose `meet_id` is in the token `events` claim. Newest first.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetManageableMeetingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetManageableMeetingsResponse, error) {
+	rsp, err := c.GetManageableMeetings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetManageableMeetingsResponse(rsp)
+}
+
 // GetMeetingByMeetIdWithResponse performs a GET /meeting/meet/{meet_id} (the `GetMeetingByMeetId` operationId) request.
 //
-// Public — no authentication required.
+// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetMeetingByMeetIdWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetMeetingByMeetIdResponse, error) {
@@ -8387,7 +9018,7 @@ func (c *ClientWithResponses) GetMeetingByMeetIdWithResponse(ctx context.Context
 
 // RemoveMeetingWithResponse performs a DELETE /meeting/{id} (the `RemoveMeeting` operationId) request.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires realm role `manager` or `admin`, or the service key; the handler then checks the stored meeting: admins and service-key callers may delete any meeting, its managers only while it is `PENDING` or `REJECTED`. Also deletes the meeting's Keycloak group if this service created it.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) RemoveMeetingWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*RemoveMeetingResponse, error) {
@@ -8400,7 +9031,7 @@ func (c *ClientWithResponses) RemoveMeetingWithResponse(ctx context.Context, id 
 
 // GetMeetingWithResponse performs a GET /meeting/{id} (the `GetMeeting` operationId) request.
 //
-// Public — no authentication required.
+// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetMeetingWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*GetMeetingResponse, error) {
@@ -8453,7 +9084,7 @@ func (c *ClientWithResponses) AddMeetingSeriesWithResponse(ctx context.Context, 
 // UpdateMeetingSeriesWithBodyWithResponse performs a PUT /meeting_series (the `UpdateMeetingSeries` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires Keycloak realm role `admin` (or the service key).
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) UpdateMeetingSeriesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateMeetingSeriesResponse, error) {
@@ -8467,7 +9098,7 @@ func (c *ClientWithResponses) UpdateMeetingSeriesWithBodyWithResponse(ctx contex
 // UpdateMeetingSeriesWithResponse performs a PUT /meeting_series (the `UpdateMeetingSeries` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires Keycloak realm role `admin` (or the service key).
 func (c *ClientWithResponses) UpdateMeetingSeriesWithResponse(ctx context.Context, body UpdateMeetingSeriesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateMeetingSeriesResponse, error) {
 	rsp, err := c.UpdateMeetingSeries(ctx, body, reqEditors...)
 	if err != nil {
@@ -8478,7 +9109,7 @@ func (c *ClientWithResponses) UpdateMeetingSeriesWithResponse(ctx context.Contex
 
 // RemoveMeetingSeriesWithResponse performs a DELETE /meeting_series/{id} (the `RemoveMeetingSeries` operationId) request.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires Keycloak realm role `admin` (or the service key).
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) RemoveMeetingSeriesWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*RemoveMeetingSeriesResponse, error) {
@@ -10082,12 +10713,33 @@ func ParseAddMeetingResponse(rsp *http.Response) (*AddMeetingResponse, error) {
 		}
 		response.JSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -10141,6 +10793,53 @@ func ParseUpdateMeetingResponse(rsp *http.Response) (*UpdateMeetingResponse, err
 	return response, nil
 }
 
+// ParseSetMeetingApprovalResponse parses an HTTP response from a SetMeetingApprovalWithResponse call
+func ParseSetMeetingApprovalResponse(rsp *http.Response) (*SetMeetingApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetMeetingApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Meeting
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetMeetingWithDateBetweenResponse parses an HTTP response from a GetMeetingWithDateBetweenWithResponse call
 func ParseGetMeetingWithDateBetweenResponse(rsp *http.Response) (*GetMeetingWithDateBetweenResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -10152,6 +10851,107 @@ func ParseGetMeetingWithDateBetweenResponse(rsp *http.Response) (*GetMeetingWith
 	response := &GetMeetingWithDateBetweenResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseAddMeetingIterationResponse parses an HTTP response from a AddMeetingIterationWithResponse call
+func ParseAddMeetingIterationResponse(rsp *http.Response) (*AddMeetingIterationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddMeetingIterationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Meeting
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetManageableMeetingsResponse parses an HTTP response from a GetManageableMeetingsWithResponse call
+func ParseGetManageableMeetingsResponse(rsp *http.Response) (*GetManageableMeetingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetManageableMeetingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Meeting
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
 	}
 
 	return response, nil
@@ -10220,6 +11020,13 @@ func ParseRemoveMeetingResponse(rsp *http.Response) (*RemoveMeetingResponse, err
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error

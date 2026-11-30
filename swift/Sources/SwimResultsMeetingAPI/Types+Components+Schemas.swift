@@ -718,6 +718,22 @@ extension Components {
             public var data: Components.Schemas.MeetingData
             /// - Remark: Generated from `#/components/schemas/Meeting/layout`.
             public var layout: Components.Schemas.MeetingLayout
+            /// - Remark: Generated from `#/components/schemas/Meeting/approval`.
+            public var approval: Components.Schemas.MeetingApproval?
+            /// Admin's note on approval or rejection, e.g. the reason for a rejection.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Meeting/approval_note`.
+            public var approvalNote: Swift.String?
+            /// Keycloak user id (`sub`) of the admin who approved or rejected the meeting.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Meeting/approved_by`.
+            public var approvedBy: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/Meeting/approved_at`.
+            public var approvedAt: Foundation.Date?
+            /// Keycloak user id (`sub`) of the manager who created the meeting. Set by the server.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Meeting/created_by`.
+            public var createdBy: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Meeting/added_at`.
             public var addedAt: Foundation.Date
             /// - Remark: Generated from `#/components/schemas/Meeting/updated_at`.
@@ -741,6 +757,11 @@ extension Components {
             ///   - meetId:
             ///   - data:
             ///   - layout:
+            ///   - approval:
+            ///   - approvalNote: Admin's note on approval or rejection, e.g. the reason for a rejection.
+            ///   - approvedBy: Keycloak user id (`sub`) of the admin who approved or rejected the meeting.
+            ///   - approvedAt:
+            ///   - createdBy: Keycloak user id (`sub`) of the manager who created the meeting. Set by the server.
             ///   - addedAt:
             ///   - updatedAt:
             public init(
@@ -760,6 +781,11 @@ extension Components {
                 meetId: Swift.String? = nil,
                 data: Components.Schemas.MeetingData,
                 layout: Components.Schemas.MeetingLayout,
+                approval: Components.Schemas.MeetingApproval? = nil,
+                approvalNote: Swift.String? = nil,
+                approvedBy: Swift.String? = nil,
+                approvedAt: Foundation.Date? = nil,
+                createdBy: Swift.String? = nil,
                 addedAt: Foundation.Date,
                 updatedAt: Foundation.Date
             ) {
@@ -779,6 +805,11 @@ extension Components {
                 self.meetId = meetId
                 self.data = data
                 self.layout = layout
+                self.approval = approval
+                self.approvalNote = approvalNote
+                self.approvedBy = approvedBy
+                self.approvedAt = approvedAt
+                self.createdBy = createdBy
                 self.addedAt = addedAt
                 self.updatedAt = updatedAt
             }
@@ -799,8 +830,82 @@ extension Components {
                 case meetId = "meet_id"
                 case data
                 case layout
+                case approval
+                case approvalNote = "approval_note"
+                case approvedBy = "approved_by"
+                case approvedAt = "approved_at"
+                case createdBy = "created_by"
                 case addedAt = "added_at"
                 case updatedAt = "updated_at"
+            }
+        }
+        /// Review state of a meeting. New meetings start as `PENDING` and are hidden from the public lists until an admin sets `APPROVED`. Absent means `APPROVED` (meetings created before the review existed).
+        ///
+        /// - Remark: Generated from `#/components/schemas/MeetingApproval`.
+        @frozen public enum MeetingApproval: String, Codable, Hashable, Sendable, CaseIterable {
+            case pending = "PENDING"
+            case approved = "APPROVED"
+            case rejected = "REJECTED"
+        }
+        /// - Remark: Generated from `#/components/schemas/MeetingIterationRequest`.
+        public struct MeetingIterationRequest: Codable, Hashable, Sendable {
+            /// Id of the new meeting, e.g. `IESC26`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeetingIterationRequest/meet_id`.
+            public var meetId: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MeetingIterationRequest/date_start`.
+            public var dateStart: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/MeetingIterationRequest/date_end`.
+            public var dateEnd: Foundation.Date
+            /// Creates a new `MeetingIterationRequest`.
+            ///
+            /// - Parameters:
+            ///   - meetId: Id of the new meeting, e.g. `IESC26`.
+            ///   - dateStart:
+            ///   - dateEnd:
+            public init(
+                meetId: Swift.String,
+                dateStart: Foundation.Date,
+                dateEnd: Foundation.Date
+            ) {
+                self.meetId = meetId
+                self.dateStart = dateStart
+                self.dateEnd = dateEnd
+            }
+            public enum CodingKeys: String, CodingKey {
+                case meetId = "meet_id"
+                case dateStart = "date_start"
+                case dateEnd = "date_end"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MeetingApprovalRequest`.
+        public struct MeetingApprovalRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MeetingApprovalRequest/approval`.
+            @frozen public enum ApprovalPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case approved = "APPROVED"
+                case rejected = "REJECTED"
+            }
+            /// - Remark: Generated from `#/components/schemas/MeetingApprovalRequest/approval`.
+            public var approval: Components.Schemas.MeetingApprovalRequest.ApprovalPayload
+            /// Shown to the meeting's managers, e.g. the reason for a rejection.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeetingApprovalRequest/note`.
+            public var note: Swift.String?
+            /// Creates a new `MeetingApprovalRequest`.
+            ///
+            /// - Parameters:
+            ///   - approval:
+            ///   - note: Shown to the meeting's managers, e.g. the reason for a rejection.
+            public init(
+                approval: Components.Schemas.MeetingApprovalRequest.ApprovalPayload,
+                note: Swift.String? = nil
+            ) {
+                self.approval = approval
+                self.note = note
+            }
+            public enum CodingKeys: String, CodingKey {
+                case approval
+                case note
             }
         }
         /// Pool length of a meeting: `LCM` long course (50 m), `SCM` short course (25 m). Selects the base times for World Aquatics points. Absent when not set.

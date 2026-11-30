@@ -450,11 +450,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public — no authentication required. */
+        /** @description Public — no authentication required. Returns **approved** meetings only (`approval` absent or `APPROVED`), also for admins and service-key callers. Meetings a caller may manage, in any approval state: `GET /meeting/manage`. */
         get: operations["getMeetings"];
-        /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. */
+        /** @description Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`. */
         put: operations["updateMeeting"];
-        /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. */
+        /** @description Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored. */
         post: operations["addMeeting"];
         delete?: never;
         options?: never;
@@ -486,7 +486,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public — no authentication required. */
+        /** @description Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404. */
         get: operations["getMeetingByMeetId"];
         put?: never;
         post?: never;
@@ -503,12 +503,63 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public — no authentication required. */
+        /** @description Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404. */
         get: operations["getMeeting"];
         put?: never;
         post?: never;
-        /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. */
+        /** @description Requires realm role `manager` or `admin`, or the service key; the handler then checks the stored meeting: admins and service-key callers may delete any meeting, its managers only while it is `PENDING` or `REJECTED`. Also deletes the meeting's Keycloak group if this service created it. */
         delete: operations["removeMeeting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meeting/manage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires realm role `manager` or `admin`. All meetings the caller may manage, in any approval state: admins get every meeting, managers those whose `meet_id` is in the token `events` claim. Newest first. */
+        get: operations["getManageableMeetings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meeting/iteration/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller). */
+        post: operations["addMeetingIteration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meeting/approval/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. */
+        put: operations["setMeetingApproval"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -523,7 +574,7 @@ export interface paths {
         };
         /** @description Public — no authentication required. */
         get: operations["getMeetingSeries"];
-        /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. */
+        /** @description Requires Keycloak realm role `admin` (or the service key). */
         put: operations["updateMeetingSeries"];
         /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. */
         post: operations["addMeetingSeries"];
@@ -544,7 +595,7 @@ export interface paths {
         get: operations["getMeetingSeriesById"];
         put?: never;
         post?: never;
-        /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. */
+        /** @description Requires Keycloak realm role `admin` (or the service key). */
         delete: operations["removeMeetingSeries"];
         options?: never;
         head?: never;
@@ -763,10 +814,38 @@ export interface components {
             meet_id?: string;
             data: components["schemas"]["MeetingData"];
             layout: components["schemas"]["MeetingLayout"];
+            approval?: components["schemas"]["MeetingApproval"];
+            /** @description Admin's note on approval or rejection, e.g. the reason for a rejection. */
+            approval_note?: string;
+            /** @description Keycloak user id (`sub`) of the admin who approved or rejected the meeting. */
+            approved_by?: string;
+            /** Format: date-time */
+            approved_at?: string;
+            /** @description Keycloak user id (`sub`) of the manager who created the meeting. Set by the server. */
+            created_by?: string;
             /** Format: date-time */
             added_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        /**
+         * @description Review state of a meeting. New meetings start as `PENDING` and are hidden from the public lists until an admin sets `APPROVED`. Absent means `APPROVED` (meetings created before the review existed).
+         * @enum {string}
+         */
+        MeetingApproval: "PENDING" | "APPROVED" | "REJECTED";
+        MeetingIterationRequest: {
+            /** @description Id of the new meeting, e.g. `IESC26`. */
+            meet_id: string;
+            /** Format: date-time */
+            date_start: string;
+            /** Format: date-time */
+            date_end: string;
+        };
+        MeetingApprovalRequest: {
+            /** @enum {string} */
+            approval: "APPROVED" | "REJECTED";
+            /** @description Shown to the meeting's managers, e.g. the reason for a rejection. */
+            note?: string;
         };
         /**
          * @description Pool length of a meeting: `LCM` long course (50 m), `SCM` short course (25 m). Selects the base times for World Aquatics points. Absent when not set.
@@ -842,6 +921,9 @@ export type Incident = components['schemas']['Incident'];
 export type IncidentDateRequest = components['schemas']['IncidentDateRequest'];
 export type Location = components['schemas']['Location'];
 export type Meeting = components['schemas']['Meeting'];
+export type MeetingApproval = components['schemas']['MeetingApproval'];
+export type MeetingIterationRequest = components['schemas']['MeetingIterationRequest'];
+export type MeetingApprovalRequest = components['schemas']['MeetingApprovalRequest'];
 export type Course = components['schemas']['Course'];
 export type MeetingSeries = components['schemas']['MeetingSeries'];
 export type MeetingData = components['schemas']['MeetingData'];
@@ -2368,7 +2450,7 @@ export interface operations {
                     "application/json": components["schemas"]["Meeting"];
                 };
             };
-            /** @description Bad Request (invalid `course`) */
+            /** @description Bad Request (invalid `course`, `meet_id` changed) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2419,8 +2501,17 @@ export interface operations {
                     "application/json": components["schemas"]["Meeting"];
                 };
             };
-            /** @description Bad Request (invalid `course`) */
+            /** @description Bad Request (invalid `course`, `meet_id`, missing or unknown series, no user token) */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict (`meet_id` already used by a meeting or a Keycloak group) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2430,6 +2521,24 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway (Keycloak request failed; nothing was created) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable (Keycloak admin access not configured) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2569,8 +2678,180 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Forbidden (not allowed to delete this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getManageableMeetings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"][] | null;
+                };
+            };
+            /** @description Bad Request (no user token) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addMeetingIteration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description `_id` of the source meeting */
+                id: components["schemas"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingIterationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            /** @description Bad Request (invalid body or `meet_id`, source has no series, no user token) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found (source meeting) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict (`meet_id` already used by a meeting or a Keycloak group) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Bad Gateway (Keycloak request failed; nothing was created) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable (Keycloak admin access not configured) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setMeetingApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            /** @description Bad Request (invalid id or body) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

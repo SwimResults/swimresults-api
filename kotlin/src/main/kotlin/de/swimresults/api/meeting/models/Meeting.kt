@@ -25,6 +25,7 @@ package de.swimresults.api.meeting.models
 
 import de.swimresults.api.meeting.models.Course
 import de.swimresults.api.meeting.models.Location
+import de.swimresults.api.meeting.models.MeetingApproval
 import de.swimresults.api.meeting.models.MeetingData
 import de.swimresults.api.meeting.models.MeetingLayout
 import de.swimresults.api.meeting.models.MeetingSeries
@@ -50,6 +51,11 @@ import com.google.gson.annotations.SerializedName
  * @param course
  * @param unpublished
  * @param meetId
+ * @param approval
+ * @param approvalNote Admin's note on approval or rejection, e.g. the reason for a rejection.
+ * @param approvedBy Keycloak user id (`sub`) of the admin who approved or rejected the meeting.
+ * @param approvedAt
+ * @param createdBy Keycloak user id (`sub`) of the manager who created the meeting. Set by the server.
  */
 
 
@@ -109,7 +115,25 @@ data class Meeting (
     val unpublished: kotlin.Boolean? = null,
 
     @SerializedName("meet_id")
-    val meetId: kotlin.String? = null
+    val meetId: kotlin.String? = null,
+
+    @SerializedName("approval")
+    val approval: MeetingApproval? = null,
+
+    /* Admin's note on approval or rejection, e.g. the reason for a rejection. */
+    @SerializedName("approval_note")
+    val approvalNote: kotlin.String? = null,
+
+    /* Keycloak user id (`sub`) of the admin who approved or rejected the meeting. */
+    @SerializedName("approved_by")
+    val approvedBy: kotlin.String? = null,
+
+    @SerializedName("approved_at")
+    val approvedAt: java.time.OffsetDateTime? = null,
+
+    /* Keycloak user id (`sub`) of the manager who created the meeting. Set by the server. */
+    @SerializedName("created_by")
+    val createdBy: kotlin.String? = null
 
 ) {
 

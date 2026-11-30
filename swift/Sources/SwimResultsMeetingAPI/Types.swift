@@ -204,17 +204,17 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /location/{id}`.
     /// - Remark: Generated from `#/paths//location/{id}/delete(removeLocation)`.
     func removeLocation(_ input: Operations.RemoveLocation.Input) async throws -> Operations.RemoveLocation.Output
-    /// Public — no authentication required.
+    /// Public — no authentication required. Returns **approved** meetings only (`approval` absent or `APPROVED`), also for admins and service-key callers. Meetings a caller may manage, in any approval state: `GET /meeting/manage`.
     ///
     /// - Remark: HTTP `GET /meeting`.
     /// - Remark: Generated from `#/paths//meeting/get(getMeetings)`.
     func getMeetings(_ input: Operations.GetMeetings.Input) async throws -> Operations.GetMeetings.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
     ///
     /// - Remark: HTTP `POST /meeting`.
     /// - Remark: Generated from `#/paths//meeting/post(addMeeting)`.
     func addMeeting(_ input: Operations.AddMeeting.Input) async throws -> Operations.AddMeeting.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
     ///
     /// - Remark: HTTP `PUT /meeting`.
     /// - Remark: Generated from `#/paths//meeting/put(updateMeeting)`.
@@ -224,21 +224,36 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /meeting/between/{date_start}/{date_end}`.
     /// - Remark: Generated from `#/paths//meeting/between/{date_start}/{date_end}/get(getMeetingWithDateBetween)`.
     func getMeetingWithDateBetween(_ input: Operations.GetMeetingWithDateBetween.Input) async throws -> Operations.GetMeetingWithDateBetween.Output
-    /// Public — no authentication required.
+    /// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
     ///
     /// - Remark: HTTP `GET /meeting/meet/{meet_id}`.
     /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/get(getMeetingByMeetId)`.
     func getMeetingByMeetId(_ input: Operations.GetMeetingByMeetId.Input) async throws -> Operations.GetMeetingByMeetId.Output
-    /// Public — no authentication required.
+    /// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
     ///
     /// - Remark: HTTP `GET /meeting/{id}`.
     /// - Remark: Generated from `#/paths//meeting/{id}/get(getMeeting)`.
     func getMeeting(_ input: Operations.GetMeeting.Input) async throws -> Operations.GetMeeting.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires realm role `manager` or `admin`, or the service key; the handler then checks the stored meeting: admins and service-key callers may delete any meeting, its managers only while it is `PENDING` or `REJECTED`. Also deletes the meeting's Keycloak group if this service created it.
     ///
     /// - Remark: HTTP `DELETE /meeting/{id}`.
     /// - Remark: Generated from `#/paths//meeting/{id}/delete(removeMeeting)`.
     func removeMeeting(_ input: Operations.RemoveMeeting.Input) async throws -> Operations.RemoveMeeting.Output
+    /// Requires realm role `manager` or `admin`. All meetings the caller may manage, in any approval state: admins get every meeting, managers those whose `meet_id` is in the token `events` claim. Newest first.
+    ///
+    /// - Remark: HTTP `GET /meeting/manage`.
+    /// - Remark: Generated from `#/paths//meeting/manage/get(getManageableMeetings)`.
+    func getManageableMeetings(_ input: Operations.GetManageableMeetings.Input) async throws -> Operations.GetManageableMeetings.Output
+    /// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+    ///
+    /// - Remark: HTTP `POST /meeting/iteration/{id}`.
+    /// - Remark: Generated from `#/paths//meeting/iteration/{id}/post(addMeetingIteration)`.
+    func addMeetingIteration(_ input: Operations.AddMeetingIteration.Input) async throws -> Operations.AddMeetingIteration.Output
+    /// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+    ///
+    /// - Remark: HTTP `PUT /meeting/approval/{id}`.
+    /// - Remark: Generated from `#/paths//meeting/approval/{id}/put(setMeetingApproval)`.
+    func setMeetingApproval(_ input: Operations.SetMeetingApproval.Input) async throws -> Operations.SetMeetingApproval.Output
     /// Public — no authentication required.
     ///
     /// - Remark: HTTP `GET /meeting_series`.
@@ -249,7 +264,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /meeting_series`.
     /// - Remark: Generated from `#/paths//meeting_series/post(addMeetingSeries)`.
     func addMeetingSeries(_ input: Operations.AddMeetingSeries.Input) async throws -> Operations.AddMeetingSeries.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `PUT /meeting_series`.
     /// - Remark: Generated from `#/paths//meeting_series/put(updateMeetingSeries)`.
@@ -259,7 +274,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /meeting_series/{id}`.
     /// - Remark: Generated from `#/paths//meeting_series/{id}/get(getMeetingSeriesById)`.
     func getMeetingSeriesById(_ input: Operations.GetMeetingSeriesById.Input) async throws -> Operations.GetMeetingSeriesById.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `DELETE /meeting_series/{id}`.
     /// - Remark: Generated from `#/paths//meeting_series/{id}/delete(removeMeetingSeries)`.
@@ -773,7 +788,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Public — no authentication required.
+    /// Public — no authentication required. Returns **approved** meetings only (`approval` absent or `APPROVED`), also for admins and service-key callers. Meetings a caller may manage, in any approval state: `GET /meeting/manage`.
     ///
     /// - Remark: HTTP `GET /meeting`.
     /// - Remark: Generated from `#/paths//meeting/get(getMeetings)`.
@@ -786,7 +801,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored.
     ///
     /// - Remark: HTTP `POST /meeting`.
     /// - Remark: Generated from `#/paths//meeting/post(addMeeting)`.
@@ -799,7 +814,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`.
     ///
     /// - Remark: HTTP `PUT /meeting`.
     /// - Remark: Generated from `#/paths//meeting/put(updateMeeting)`.
@@ -825,7 +840,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Public — no authentication required.
+    /// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
     ///
     /// - Remark: HTTP `GET /meeting/meet/{meet_id}`.
     /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/get(getMeetingByMeetId)`.
@@ -838,7 +853,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Public — no authentication required.
+    /// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
     ///
     /// - Remark: HTTP `GET /meeting/{id}`.
     /// - Remark: Generated from `#/paths//meeting/{id}/get(getMeeting)`.
@@ -851,7 +866,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires realm role `manager` or `admin`, or the service key; the handler then checks the stored meeting: admins and service-key callers may delete any meeting, its managers only while it is `PENDING` or `REJECTED`. Also deletes the meeting's Keycloak group if this service created it.
     ///
     /// - Remark: HTTP `DELETE /meeting/{id}`.
     /// - Remark: Generated from `#/paths//meeting/{id}/delete(removeMeeting)`.
@@ -862,6 +877,43 @@ extension APIProtocol {
         try await removeMeeting(Operations.RemoveMeeting.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Requires realm role `manager` or `admin`. All meetings the caller may manage, in any approval state: admins get every meeting, managers those whose `meet_id` is in the token `events` claim. Newest first.
+    ///
+    /// - Remark: HTTP `GET /meeting/manage`.
+    /// - Remark: Generated from `#/paths//meeting/manage/get(getManageableMeetings)`.
+    public func getManageableMeetings(headers: Operations.GetManageableMeetings.Input.Headers = .init()) async throws -> Operations.GetManageableMeetings.Output {
+        try await getManageableMeetings(Operations.GetManageableMeetings.Input(headers: headers))
+    }
+    /// Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+    ///
+    /// - Remark: HTTP `POST /meeting/iteration/{id}`.
+    /// - Remark: Generated from `#/paths//meeting/iteration/{id}/post(addMeetingIteration)`.
+    public func addMeetingIteration(
+        path: Operations.AddMeetingIteration.Input.Path,
+        headers: Operations.AddMeetingIteration.Input.Headers = .init(),
+        body: Operations.AddMeetingIteration.Input.Body
+    ) async throws -> Operations.AddMeetingIteration.Output {
+        try await addMeetingIteration(Operations.AddMeetingIteration.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists.
+    ///
+    /// - Remark: HTTP `PUT /meeting/approval/{id}`.
+    /// - Remark: Generated from `#/paths//meeting/approval/{id}/put(setMeetingApproval)`.
+    public func setMeetingApproval(
+        path: Operations.SetMeetingApproval.Input.Path,
+        headers: Operations.SetMeetingApproval.Input.Headers = .init(),
+        body: Operations.SetMeetingApproval.Input.Body
+    ) async throws -> Operations.SetMeetingApproval.Output {
+        try await setMeetingApproval(Operations.SetMeetingApproval.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// Public — no authentication required.
@@ -884,7 +936,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `PUT /meeting_series`.
     /// - Remark: Generated from `#/paths//meeting_series/put(updateMeetingSeries)`.
@@ -910,7 +962,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `DELETE /meeting_series/{id}`.
     /// - Remark: Generated from `#/paths//meeting_series/{id}/delete(removeMeetingSeries)`.

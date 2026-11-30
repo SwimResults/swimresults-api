@@ -55,7 +55,7 @@ interface MeetingSeriesApi {
     /**
      * DELETE meeting_series/{id}
      * 
-     * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; (any meeting), or the service key.
+     * Requires Keycloak realm role &#x60;admin&#x60; (or the service key).
      * Responses:
      *  - 204: No Content
      *  - 400: Bad Request
@@ -70,7 +70,7 @@ interface MeetingSeriesApi {
     /**
      * PUT meeting_series
      * 
-     * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; (any meeting), or the service key.
+     * Requires Keycloak realm role &#x60;admin&#x60; (or the service key).
      * Responses:
      *  - 200: OK
      *  - 404: Not Found

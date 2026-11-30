@@ -5,6 +5,11 @@ on:
     branches: [master, develop]
   pull_request:
   workflow_dispatch:
+    inputs:
+      service_ref:
+        description: "service branch to check drift against (e.g. develop, before a spec change reaches master)"
+        required: false
+        default: master
   schedule:
     - cron: "0 5 * * *" # daily: catch route changes merged in service repos
 
@@ -22,7 +27,7 @@ jobs:
       - run: make lint
 
   drift:
-    # compare specs with the services' master branches
+    # compare specs with the services' master branches (a manual run can pick another branch)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -35,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: SwimResults/${{ matrix.service }}-service
-          ref: master
+          ref: ${{ inputs.service_ref || 'master' }}
           path: server/${{ matrix.service }}-service
       - uses: actions/setup-go@v5
         with:

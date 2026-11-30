@@ -23,6 +23,8 @@ admin-service is still a template and has no spec yet.
 2. From now on **the specs are the source of truth**: add summaries, descriptions, examples and fix types by hand.
 3. **CI checks for drift** on every push and daily: every route in the service's `master` must appear in the spec,
    with the same `x-permission`, and vice versa. Request and response schemas are not compared yet.
+   A spec change that is only on the services' `develop` yet fails this check; to release it anyway, run CI by hand
+   against `develop`: `gh workflow run ci.yml --ref master -f service_ref=develop`.
 
 When you add or change a route in a service: update the spec in the same change set. To check locally:
 
@@ -155,7 +157,7 @@ Generated code is committed:
 ## Releasing
 
 1. Merge spec changes to `master` together with the regenerated packages (`make generate`).
-2. `git tag v0.2.0 && git push origin v0.2.0`.
+2. Wait for CI on that commit to pass (the release checks it), then `git tag v0.2.0 && git push origin v0.2.0`.
 3. [`release.yml`](.github/workflows/release.yml) then runs:
    - verifies the tag
    - publishes to npm and Maven Central (once enabled, see below)

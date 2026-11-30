@@ -15,7 +15,7 @@ interface MeetingApi {
     /**
      * POST meeting
      * 
-     * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with &#x60;approval: PENDING&#x60; and &#x60;created_by&#x60; &#x3D; token &#x60;sub&#x60;, creates the Keycloak group &#x60;/manager/events/&lt;meet_id&gt;&#x60; and adds the creator to it. Refresh the token afterwards so its &#x60;events&#x60; claim contains the new meeting. &#x60;meet_id&#x60; must match &#x60;^[A-Z0-9]{3,12}$&#x60; and be unused; &#x60;series._id&#x60; must reference an existing series. An empty &#x60;iteration&#x60; becomes the series&#39; highest iteration + 1. &#x60;approval*&#x60;, &#x60;created_by&#x60;, &#x60;_id&#x60;, &#x60;added_at&#x60; and &#x60;updated_at&#x60; in the body are ignored.
+     * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with &#x60;approval: PENDING&#x60; and &#x60;created_by&#x60; &#x3D; token &#x60;sub&#x60;, creates the Keycloak group &#x60;/manager/events/&lt;meet_id&gt;&#x60; and adds the creator to it. Refresh the token afterwards so its &#x60;events&#x60; claim contains the new meeting. &#x60;meet_id&#x60; must match &#x60;^[A-Z0-9]{3,12}$&#x60; and be unused; &#x60;series._id&#x60; must reference an existing series. Without an &#x60;iteration&#x60; field the meeting gets the series&#39; highest iteration + 1, or none if no meeting of the series is numbered; a given &#x60;iteration&#x60; is kept (&#x60;0&#x60; &#x3D; no iteration, negative &#x3D; 400). &#x60;approval*&#x60;, &#x60;created_by&#x60;, &#x60;_id&#x60;, &#x60;added_at&#x60; and &#x60;updated_at&#x60; in the body are ignored.
      * Responses:
      *  - 200: OK
      *  - 400: Bad Request (invalid `course`, `meet_id`, missing or unknown series, no user token)
@@ -33,7 +33,7 @@ interface MeetingApi {
     /**
      * POST meeting/iteration/{id}
      * 
-     * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; and a user token. Creates the next iteration of the source meeting&#39;s series, like &#x60;POST /meeting&#x60;: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets &#x60;iteration&#x60; to the series&#39; highest iteration + 1, &#x60;state&#x60; to &#x60;ANNOUNCED&#x60; and clears &#x60;warnings&#x60;. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
+     * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; and a user token. Creates the next iteration of the source meeting&#39;s series, like &#x60;POST /meeting&#x60;: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets &#x60;state&#x60; to &#x60;ANNOUNCED&#x60; and clears &#x60;warnings&#x60; and &#x60;data.push_notification_channel&#x60;. &#x60;iteration&#x60; as in the body, see &#x60;MeetingIterationRequest&#x60;. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller).
      * Responses:
      *  - 200: OK
      *  - 400: Bad Request (invalid body or `meet_id`, source has no series, no user token)
@@ -140,7 +140,7 @@ interface MeetingApi {
     /**
      * PUT meeting/approval/{id}
      * 
-     * Requires Keycloak realm role &#x60;admin&#x60; (or the service key). Approves or rejects a meeting; sets &#x60;approval&#x60;, &#x60;approval_note&#x60;, &#x60;approved_by&#x60; (token &#x60;sub&#x60;) and &#x60;approved_at&#x60;. Only approved meetings appear in the public meeting lists.
+     * Requires Keycloak realm role &#x60;admin&#x60; (or the service key). Approves or rejects a meeting; sets &#x60;approval&#x60;, &#x60;approval_note&#x60;, &#x60;approved_by&#x60; (token &#x60;sub&#x60;) and &#x60;approved_at&#x60;. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval.
      * Responses:
      *  - 200: OK
      *  - 400: Bad Request (invalid id or body)

@@ -454,7 +454,7 @@ export interface paths {
         get: operations["getMeetings"];
         /** @description Requires `admin`, or `manager` with the body's `meet_id` in the token `events` claim, or the service key. `meet_id` can't be changed (400 if it differs from the stored meeting). `approval*`, `created_by` and `added_at` are kept from the stored meeting; updating a `REJECTED` meeting sets it back to `PENDING`. */
         put: operations["updateMeeting"];
-        /** @description Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. An empty `iteration` becomes the series' highest iteration + 1. `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored. */
+        /** @description Requires realm role `manager` or `admin` and a user token (the service key alone is rejected, the meeting needs a creator). Creates the meeting with `approval: PENDING` and `created_by` = token `sub`, creates the Keycloak group `/manager/events/<meet_id>` and adds the creator to it. Refresh the token afterwards so its `events` claim contains the new meeting. `meet_id` must match `^[A-Z0-9]{3,12}$` and be unused; `series._id` must reference an existing series. Without an `iteration` field the meeting gets the series' highest iteration + 1, or none if no meeting of the series is numbered; a given `iteration` is kept (`0` = no iteration, negative = 400). `approval*`, `created_by`, `_id`, `added_at` and `updated_at` in the body are ignored. */
         post: operations["addMeeting"];
         delete?: never;
         options?: never;
@@ -540,7 +540,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `iteration` to the series' highest iteration + 1, `state` to `ANNOUNCED` and clears `warnings`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller). */
+        /** @description Requires realm role `manager` or `admin` and a user token. Creates the next iteration of the source meeting's series, like `POST /meeting`: copies the source meeting document only (series, location, organizer, course, subtitles, tags, data, layout), sets `state` to `ANNOUNCED` and clears `warnings` and `data.push_notification_channel`. `iteration` as in the body, see `MeetingIterationRequest`. No events, age groups, files or incidents are copied. The source must be visible to the caller (approved, or managed by the caller). */
         post: operations["addMeetingIteration"];
         delete?: never;
         options?: never;
@@ -556,7 +556,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** @description Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. */
+        /** @description Requires Keycloak realm role `admin` (or the service key). Approves or rejects a meeting; sets `approval`, `approval_note`, `approved_by` (token `sub`) and `approved_at`. Only approved meetings appear in the public meeting lists. Works in any state: rejecting an approved meeting revokes its approval. */
         put: operations["setMeetingApproval"];
         post?: never;
         delete?: never;
@@ -840,6 +840,8 @@ export interface components {
             date_start: string;
             /** Format: date-time */
             date_end: string;
+            /** @description Iteration of the new meeting. Absent: the series' highest iteration + 1, or none if no meeting of the series is numbered. `0`: no iteration. */
+            iteration?: number;
         };
         MeetingApprovalRequest: {
             /** @enum {string} */

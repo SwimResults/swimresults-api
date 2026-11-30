@@ -30,6 +30,7 @@ import com.google.gson.annotations.SerializedName
  * @param meetId Id of the new meeting, e.g. `IESC26`.
  * @param dateStart
  * @param dateEnd
+ * @param iteration Iteration of the new meeting. Absent: the series' highest iteration + 1, or none if no meeting of the series is numbered. `0`: no iteration.
  */
 
 
@@ -43,7 +44,11 @@ data class MeetingIterationRequest (
     val dateStart: java.time.OffsetDateTime,
 
     @SerializedName("date_end")
-    val dateEnd: java.time.OffsetDateTime
+    val dateEnd: java.time.OffsetDateTime,
+
+    /* Iteration of the new meeting. Absent: the series' highest iteration + 1, or none if no meeting of the series is numbered. `0`: no iteration. */
+    @SerializedName("iteration")
+    val iteration: kotlin.Int? = null
 
 ) {
 

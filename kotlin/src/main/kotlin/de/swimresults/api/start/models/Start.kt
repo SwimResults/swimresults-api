@@ -44,6 +44,7 @@ import com.google.gson.annotations.SerializedName
  * @param lane
  * @param isRelay
  * @param isPreList
+ * @param style The start's own style key (`BACKSTROKE`, `BUTTERFLY`, …), like the event style names. Empty = the event's style.
  * @param athleteMeetingId
  * @param athleteName
  * @param athleteAlias
@@ -100,6 +101,10 @@ data class Start (
 
     @SerializedName("is_pre_list")
     val isPreList: kotlin.Boolean? = null,
+
+    /* The start's own style key (`BACKSTROKE`, `BUTTERFLY`, …), like the event style names. Empty = the event's style. */
+    @SerializedName("style")
+    val style: kotlin.String? = null,
 
     @SerializedName("athlete_meeting_id")
     val athleteMeetingId: kotlin.Int? = null,

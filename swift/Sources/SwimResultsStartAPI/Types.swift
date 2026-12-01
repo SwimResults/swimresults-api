@@ -287,6 +287,18 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}`.
     /// - Remark: Generated from `#/paths//start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/get(getStartsByMeetingAndEventAndHeat)`.
     func getStartsByMeetingAndEventAndHeat(_ input: Operations.GetStartsByMeetingAndEventAndHeat.Input) async throws -> Operations.GetStartsByMeetingAndEventAndHeat.Output
+    /// Set the complete line-up of a heat
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+    /// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+    /// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+    /// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+    ///
+    /// - Remark: HTTP `PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup`.
+    /// - Remark: Generated from `#/paths//start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/put(setHeatLineup)`.
+    func setHeatLineup(_ input: Operations.SetHeatLineup.Input) async throws -> Operations.SetHeatLineup.Output
     /// Public — no authentication required.
     ///
     /// - Remark: HTTP `GET /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lane/{lane_number}`.
@@ -1008,6 +1020,28 @@ extension APIProtocol {
         try await getStartsByMeetingAndEventAndHeat(Operations.GetStartsByMeetingAndEventAndHeat.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Set the complete line-up of a heat
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+    /// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+    /// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+    /// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+    ///
+    /// - Remark: HTTP `PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup`.
+    /// - Remark: Generated from `#/paths//start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/put(setHeatLineup)`.
+    public func setHeatLineup(
+        path: Operations.SetHeatLineup.Input.Path,
+        headers: Operations.SetHeatLineup.Input.Headers = .init(),
+        body: Operations.SetHeatLineup.Input.Body
+    ) async throws -> Operations.SetHeatLineup.Output {
+        try await setHeatLineup(Operations.SetHeatLineup.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// Public — no authentication required.

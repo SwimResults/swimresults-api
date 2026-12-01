@@ -12211,6 +12211,315 @@ public enum Operations {
             }
         }
     }
+    /// Set the complete line-up of a heat
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+    /// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+    /// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+    /// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+    ///
+    /// - Remark: HTTP `PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup`.
+    /// - Remark: Generated from `#/paths//start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/put(setHeatLineup)`.
+    public enum SetHeatLineup {
+        public static let id: Swift.String = "setHeatLineup"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/path/meet_id`.
+                public var meetId: Swift.String
+                /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/path/event_id`.
+                public var eventId: Swift.Int
+                /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/path/heat_id`.
+                public var heatId: Swift.Int
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - meetId:
+                ///   - eventId:
+                ///   - heatId:
+                public init(
+                    meetId: Swift.String,
+                    eventId: Swift.Int,
+                    heatId: Swift.Int
+                ) {
+                    self.meetId = meetId
+                    self.eventId = eventId
+                    self.heatId = heatId
+                }
+            }
+            public var path: Operations.SetHeatLineup.Input.Path
+            /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetHeatLineup.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SetHeatLineup.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.SetHeatLineup.Input.Headers
+            /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/requestBody/content/application\/json`.
+                case json(Components.Schemas.HeatLineupRequest)
+            }
+            public var body: Operations.SetHeatLineup.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            public init(
+                path: Operations.SetHeatLineup.Input.Path,
+                headers: Operations.SetHeatLineup.Input.Headers = .init(),
+                body: Operations.SetHeatLineup.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/responses/200/content/application\/json`.
+                    case json([Components.Schemas.Start])
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: [Components.Schemas.Start] {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetHeatLineup.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetHeatLineup.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// OK, the heat's starts after the change
+            ///
+            /// - Remark: Generated from `#/paths//start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/put(setHeatLineup)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.SetHeatLineup.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.SetHeatLineup.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetHeatLineup.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetHeatLineup.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Invalid line-up (negative lane, invalid style, entry without athlete and name, lane or athlete used twice)
+            ///
+            /// - Remark: Generated from `#/paths//start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/put(setHeatLineup)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Operations.SetHeatLineup.Output.BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Operations.SetHeatLineup.Output.BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/responses/409/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/responses/409/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetHeatLineup.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetHeatLineup.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// A start that would be deleted has results; nothing was changed
+            ///
+            /// - Remark: Generated from `#/paths//start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/put(setHeatLineup)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.SetHeatLineup.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            public var conflict: Operations.SetHeatLineup.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct InternalServerError: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/responses/500/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/PUT/responses/500/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SetHeatLineup.Output.InternalServerError.Body
+                /// Creates a new `InternalServerError`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SetHeatLineup.Output.InternalServerError.Body) {
+                    self.body = body
+                }
+            }
+            /// Internal Server Error
+            ///
+            /// - Remark: Generated from `#/paths//start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup/put(setHeatLineup)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Operations.SetHeatLineup.Output.InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Operations.SetHeatLineup.Output.InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Public — no authentication required.
     ///
     /// - Remark: HTTP `GET /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lane/{lane_number}`.

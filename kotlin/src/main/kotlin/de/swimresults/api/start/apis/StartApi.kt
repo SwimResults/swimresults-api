@@ -9,6 +9,7 @@ import com.google.gson.annotations.SerializedName
 import de.swimresults.api.start.models.Error
 import de.swimresults.api.start.models.EventStartResultRequestDto
 import de.swimresults.api.start.models.GetHeatsByMeetingAndEvent400Response
+import de.swimresults.api.start.models.HeatLineupRequest
 import de.swimresults.api.start.models.ImportStartRequestDto
 import de.swimresults.api.start.models.LivestreamDto
 import de.swimresults.api.start.models.LivestreamHeatStateDto
@@ -305,6 +306,25 @@ interface StartApi {
      */
     @DELETE("start/{id}")
     suspend fun removeStart(@Path("id") id: kotlin.String): Response<Unit>
+
+    /**
+     * PUT start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup
+     * Set the complete line-up of a heat
+     * Requires &#x60;admin&#x60;, or &#x60;manager&#x60; with the meeting id in the token&#39;s &#x60;events&#x60; claim; or the service key. The meeting id is read from &#x60;meet_id&#x60;/&#x60;meetid&#x60;/&#x60;meeting&#x60; in path, query or JSON body.  The body is the complete desired line-up of the heat. Existing starts of the heat are matched by &#x60;athlete&#x60;, else by &#x60;athlete_name&#x60; + &#x60;athlete_year&#x60;. Matched starts get the new &#x60;lane&#x60; and &#x60;style&#x60; (empty athlete fields are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted (with their disqualification). Creates the heat if it doesn&#39;t exist. Responds with the heat&#39;s starts.
+     * Responses:
+     *  - 200: OK, the heat's starts after the change
+     *  - 400: Invalid line-up (negative lane, invalid style, entry without athlete and name, lane or athlete used twice)
+     *  - 409: A start that would be deleted has results; nothing was changed
+     *  - 500: Internal Server Error
+     *
+     * @param meetId 
+     * @param eventId 
+     * @param heatId 
+     * @param heatLineupRequest 
+     * @return [kotlin.collections.List<Start>]
+     */
+    @PUT("start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup")
+    suspend fun setHeatLineup(@Path("meet_id") meetId: kotlin.String, @Path("event_id") eventId: kotlin.Int, @Path("heat_id") heatId: kotlin.Int, @Body heatLineupRequest: HeatLineupRequest): Response<kotlin.collections.List<Start>>
 
     /**
      * PUT start

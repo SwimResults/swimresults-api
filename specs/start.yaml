@@ -1944,6 +1944,72 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup:
+    put:
+      tags:
+        - start
+      operationId: setHeatLineup
+      x-permission: meeting
+      summary: Set the complete line-up of a heat
+      description: |-
+        Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+
+        The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+        else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+        are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+        (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+      parameters:
+        - name: meet_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: event_id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: heat_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HeatLineupRequest'
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      responses:
+        "200":
+          description: OK, the heat's starts after the change
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Start'
+        "400":
+          description: Invalid line-up (negative lane, invalid style, entry without athlete and name, lane or athlete used twice)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: A start that would be deleted has results; nothing was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lane/{lane_number}:
     get:
       tags:
@@ -2286,6 +2352,10 @@ components:
           type: boolean
         is_pre_list:
           type: boolean
+        style:
+          type: string
+          description: The start's own style key (`BACKSTROKE`, `BUTTERFLY`, …), like the event style names. Empty = the event's style.
+          example: BACKSTROKE
         athlete:
           $ref: '#/components/schemas/ObjectId'
         athlete_meeting_id:
@@ -2333,6 +2403,38 @@ components:
         - disqualification
         - added_at
         - updated_at
+    HeatLineupRequest:
+      type: object
+      properties:
+        starts:
+          type: array
+          items:
+            $ref: '#/components/schemas/HeatLineupEntry'
+          nullable: true
+      required:
+        - starts
+    HeatLineupEntry:
+      type: object
+      properties:
+        lane:
+          type: integer
+          minimum: 0
+        athlete:
+          $ref: '#/components/schemas/ObjectId'
+        athlete_name:
+          type: string
+        athlete_year:
+          type: integer
+        athlete_team:
+          $ref: '#/components/schemas/ObjectId'
+        athlete_team_name:
+          type: string
+        style:
+          type: string
+          pattern: ^[A-Z_]{1,32}$
+          description: The start's own style key; empty = the event's style.
+      required:
+        - lane
     Heat:
       type: object
       properties:

@@ -726,6 +726,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the complete line-up of a heat
+         * @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+         *
+         *     The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+         *     else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+         *     are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+         *     (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+         */
+        put: operations["setHeatLineup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lane/{lane_number}": {
         parameters: {
             query?: never;
@@ -862,6 +887,11 @@ export interface components {
             lane?: number;
             is_relay?: boolean;
             is_pre_list?: boolean;
+            /**
+             * @description The start's own style key (`BACKSTROKE`, `BUTTERFLY`, …), like the event style names. Empty = the event's style.
+             * @example BACKSTROKE
+             */
+            style?: string;
             athlete: components["schemas"]["ObjectId"];
             athlete_meeting_id?: number;
             athlete_name?: string;
@@ -879,6 +909,19 @@ export interface components {
             added_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        HeatLineupRequest: {
+            starts: components["schemas"]["HeatLineupEntry"][] | null;
+        };
+        HeatLineupEntry: {
+            lane: number;
+            athlete?: components["schemas"]["ObjectId"];
+            athlete_name?: string;
+            athlete_year?: number;
+            athlete_team?: components["schemas"]["ObjectId"];
+            athlete_team_name?: string;
+            /** @description The start's own style key; empty = the event's style. */
+            style?: string;
         };
         Heat: {
             /** @description MongoDB ObjectID (hex) */
@@ -1171,6 +1214,8 @@ export type ObjectId = components['schemas']['ObjectId'];
 export type ImportDisqualificationRequestDto = components['schemas']['ImportDisqualificationRequestDto'];
 export type Disqualification = components['schemas']['Disqualification'];
 export type Start = components['schemas']['Start'];
+export type HeatLineupRequest = components['schemas']['HeatLineupRequest'];
+export type HeatLineupEntry = components['schemas']['HeatLineupEntry'];
 export type Heat = components['schemas']['Heat'];
 export type Result = components['schemas']['Result'];
 export type Rank = components['schemas']['Rank'];
@@ -3367,6 +3412,61 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setHeatLineup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: string;
+                event_id: number;
+                heat_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeatLineupRequest"];
+            };
+        };
+        responses: {
+            /** @description OK, the heat's starts after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Start"][];
+                };
+            };
+            /** @description Invalid line-up (negative lane, invalid style, entry without athlete and name, lane or athlete used twice) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A start that would be deleted has results; nothing was changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

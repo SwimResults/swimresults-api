@@ -115,6 +115,10 @@ extension Components {
             public var isRelay: Swift.Bool?
             /// - Remark: Generated from `#/components/schemas/Start/is_pre_list`.
             public var isPreList: Swift.Bool?
+            /// The start's own style key (`BACKSTROKE`, `BUTTERFLY`, …), like the event style names. Empty = the event's style.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Start/style`.
+            public var style: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Start/athlete`.
             public var athlete: Components.Schemas.ObjectId
             /// - Remark: Generated from `#/components/schemas/Start/athlete_meeting_id`.
@@ -156,6 +160,7 @@ extension Components {
             ///   - lane:
             ///   - isRelay:
             ///   - isPreList:
+            ///   - style: The start's own style key (`BACKSTROKE`, `BUTTERFLY`, …), like the event style names. Empty = the event's style.
             ///   - athlete:
             ///   - athleteMeetingId:
             ///   - athleteName:
@@ -180,6 +185,7 @@ extension Components {
                 lane: Swift.Int? = nil,
                 isRelay: Swift.Bool? = nil,
                 isPreList: Swift.Bool? = nil,
+                style: Swift.String? = nil,
                 athlete: Components.Schemas.ObjectId,
                 athleteMeetingId: Swift.Int? = nil,
                 athleteName: Swift.String? = nil,
@@ -204,6 +210,7 @@ extension Components {
                 self.lane = lane
                 self.isRelay = isRelay
                 self.isPreList = isPreList
+                self.style = style
                 self.athlete = athlete
                 self.athleteMeetingId = athleteMeetingId
                 self.athleteName = athleteName
@@ -229,6 +236,7 @@ extension Components {
                 case lane
                 case isRelay = "is_relay"
                 case isPreList = "is_pre_list"
+                case style
                 case athlete
                 case athleteMeetingId = "athlete_meeting_id"
                 case athleteName = "athlete_name"
@@ -244,6 +252,76 @@ extension Components {
                 case disqualification
                 case addedAt = "added_at"
                 case updatedAt = "updated_at"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeatLineupRequest`.
+        public struct HeatLineupRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HeatLineupRequest/starts`.
+            public var starts: [Components.Schemas.HeatLineupEntry]?
+            /// Creates a new `HeatLineupRequest`.
+            ///
+            /// - Parameters:
+            ///   - starts:
+            public init(starts: [Components.Schemas.HeatLineupEntry]? = nil) {
+                self.starts = starts
+            }
+            public enum CodingKeys: String, CodingKey {
+                case starts
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/HeatLineupEntry`.
+        public struct HeatLineupEntry: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/HeatLineupEntry/lane`.
+            public var lane: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/HeatLineupEntry/athlete`.
+            public var athlete: Components.Schemas.ObjectId?
+            /// - Remark: Generated from `#/components/schemas/HeatLineupEntry/athlete_name`.
+            public var athleteName: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/HeatLineupEntry/athlete_year`.
+            public var athleteYear: Swift.Int?
+            /// - Remark: Generated from `#/components/schemas/HeatLineupEntry/athlete_team`.
+            public var athleteTeam: Components.Schemas.ObjectId?
+            /// - Remark: Generated from `#/components/schemas/HeatLineupEntry/athlete_team_name`.
+            public var athleteTeamName: Swift.String?
+            /// The start's own style key; empty = the event's style.
+            ///
+            /// - Remark: Generated from `#/components/schemas/HeatLineupEntry/style`.
+            public var style: Swift.String?
+            /// Creates a new `HeatLineupEntry`.
+            ///
+            /// - Parameters:
+            ///   - lane:
+            ///   - athlete:
+            ///   - athleteName:
+            ///   - athleteYear:
+            ///   - athleteTeam:
+            ///   - athleteTeamName:
+            ///   - style: The start's own style key; empty = the event's style.
+            public init(
+                lane: Swift.Int,
+                athlete: Components.Schemas.ObjectId? = nil,
+                athleteName: Swift.String? = nil,
+                athleteYear: Swift.Int? = nil,
+                athleteTeam: Components.Schemas.ObjectId? = nil,
+                athleteTeamName: Swift.String? = nil,
+                style: Swift.String? = nil
+            ) {
+                self.lane = lane
+                self.athlete = athlete
+                self.athleteName = athleteName
+                self.athleteYear = athleteYear
+                self.athleteTeam = athleteTeam
+                self.athleteTeamName = athleteTeamName
+                self.style = style
+            }
+            public enum CodingKeys: String, CodingKey {
+                case lane
+                case athlete
+                case athleteName = "athlete_name"
+                case athleteYear = "athlete_year"
+                case athleteTeam = "athlete_team"
+                case athleteTeamName = "athlete_team_name"
+                case style
             }
         }
         /// - Remark: Generated from `#/components/schemas/Heat`.

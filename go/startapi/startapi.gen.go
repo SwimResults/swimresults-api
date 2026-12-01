@@ -174,6 +174,27 @@ type HeatEstimationDateRequest struct {
 	UpdateTimeZone bool      `json:"update_time_zone"`
 }
 
+// HeatLineupEntry defines model for HeatLineupEntry.
+type HeatLineupEntry struct {
+	// Athlete MongoDB ObjectID (hex)
+	Athlete     ObjectId `json:"athlete,omitempty"`
+	AthleteName string   `json:"athlete_name,omitempty"`
+
+	// AthleteTeam MongoDB ObjectID (hex)
+	AthleteTeam     ObjectId `json:"athlete_team,omitempty"`
+	AthleteTeamName string   `json:"athlete_team_name,omitempty"`
+	AthleteYear     int      `json:"athlete_year,omitempty"`
+	Lane            int      `json:"lane"`
+
+	// Style The start's own style key; empty = the event's style.
+	Style string `json:"style,omitempty"`
+}
+
+// HeatLineupRequest defines model for HeatLineupRequest.
+type HeatLineupRequest struct {
+	Starts []HeatLineupEntry `json:"starts"`
+}
+
 // HeatTimesRequestDto defines model for HeatTimesRequestDto.
 type HeatTimesRequestDto struct {
 	Time time.Time `json:"time"`
@@ -426,7 +447,12 @@ type Start struct {
 	Rank             int              `json:"rank,omitempty"`
 	Ranks            []Rank           `json:"ranks,omitempty"`
 	Results          []Result         `json:"results,omitempty"`
-	UpdatedAt        time.Time        `json:"updated_at"`
+
+	// Style The start's own style key (`BACKSTROKE`, `BUTTERFLY`, …), like the event style names. Empty = the event's style.
+	//
+	// Example: BACKSTROKE
+	Style     string    `json:"style,omitempty"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // StartRegistration defines model for StartRegistration.
@@ -604,6 +630,9 @@ type UpdateStartJSONRequestBody = Start
 
 // ImportStartJSONRequestBody defines body for ImportStart for application/json ContentType.
 type ImportStartJSONRequestBody = ImportStartRequestDto
+
+// SetHeatLineupJSONRequestBody defines body for SetHeatLineup for application/json ContentType.
+type SetHeatLineupJSONRequestBody = HeatLineupRequest
 
 // AsDeleteHeatsByMeetingAndEvent400TextResponseBody0 returns the union data inside the DeleteHeatsByMeetingAndEvent400TextResponseBody as a DeleteHeatsByMeetingAndEvent400TextResponseBody0
 func (t DeleteHeatsByMeetingAndEvent400TextResponseBody) AsDeleteHeatsByMeetingAndEvent400TextResponseBody0() (DeleteHeatsByMeetingAndEvent400TextResponseBody0, error) {
@@ -1778,6 +1807,34 @@ type ClientInterface interface {
 	// Public — no authentication required.
 	GetStartByMeetingAndEventAndHeatAndLane(ctx context.Context, meetId string, eventId int, heatId int, laneNumber int, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetHeatLineupWithBody Set the complete line-up of a heat
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+	// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+	// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+	// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup (the `SetHeatLineup` operationId).
+	SetHeatLineupWithBody(ctx context.Context, meetId string, eventId int, heatId int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetHeatLineup Set the complete line-up of a heat
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+	// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+	// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+	// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup (the `SetHeatLineup` operationId).
+	SetHeatLineup(ctx context.Context, meetId string, eventId int, heatId int, body SetHeatLineupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetStartsByMeetingAndEventAsResult performs a GET /start/meet/{meet_id}/event/{event_id}/results (the `GetStartsByMeetingAndEventAsResult` operationId) request.
 	//
 	// Public — no authentication required.
@@ -2946,6 +3003,54 @@ func (c *Client) GetStartsByMeetingAndEventAndHeat(ctx context.Context, meetId s
 // Public — no authentication required.
 func (c *Client) GetStartByMeetingAndEventAndHeatAndLane(ctx context.Context, meetId string, eventId int, heatId int, laneNumber int, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetStartByMeetingAndEventAndHeatAndLaneRequest(c.Server, meetId, eventId, heatId, laneNumber)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetHeatLineupWithBody Set the complete line-up of a heat
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup (the `SetHeatLineup` operationId).
+func (c *Client) SetHeatLineupWithBody(ctx context.Context, meetId string, eventId int, heatId int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetHeatLineupRequestWithBody(c.Server, meetId, eventId, heatId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetHeatLineup Set the complete line-up of a heat
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup (the `SetHeatLineup` operationId).
+func (c *Client) SetHeatLineup(ctx context.Context, meetId string, eventId int, heatId int, body SetHeatLineupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetHeatLineupRequest(c.Server, meetId, eventId, heatId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5135,6 +5240,67 @@ func NewGetStartByMeetingAndEventAndHeatAndLaneRequest(server string, meetId str
 	return req, nil
 }
 
+// NewSetHeatLineupRequest calls the generic SetHeatLineup builder with application/json body
+func NewSetHeatLineupRequest(server string, meetId string, eventId int, heatId int, body SetHeatLineupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetHeatLineupRequestWithBody(server, meetId, eventId, heatId, "application/json", bodyReader)
+}
+
+// NewSetHeatLineupRequestWithBody constructs an http.Request for the SetHeatLineup method, with any body, and a specified content type
+func NewSetHeatLineupRequestWithBody(server string, meetId string, eventId int, heatId int, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "event_id", eventId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "heat_id", heatId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/start/meet/%s/event/%s/heat/%s/lineup", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetStartsByMeetingAndEventAsResultRequest constructs an http.Request for the GetStartsByMeetingAndEventAsResult method
 func NewGetStartsByMeetingAndEventAsResultRequest(server string, meetId string, eventId int) (*http.Request, error) {
 	var err error
@@ -5912,6 +6078,34 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetStartByMeetingAndEventAndHeatAndLaneWithResponse(ctx context.Context, meetId string, eventId int, heatId int, laneNumber int, reqEditors ...RequestEditorFn) (*GetStartByMeetingAndEventAndHeatAndLaneResponse, error)
+
+	// SetHeatLineupWithBodyWithResponse Set the complete line-up of a heat
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+	// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+	// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+	// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup (the `SetHeatLineup` operationId).
+	SetHeatLineupWithBodyWithResponse(ctx context.Context, meetId string, eventId int, heatId int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetHeatLineupResponse, error)
+
+	// SetHeatLineupWithResponse Set the complete line-up of a heat
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+	// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+	// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+	// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup (the `SetHeatLineup` operationId).
+	SetHeatLineupWithResponse(ctx context.Context, meetId string, eventId int, heatId int, body SetHeatLineupJSONRequestBody, reqEditors ...RequestEditorFn) (*SetHeatLineupResponse, error)
 
 	// GetStartsByMeetingAndEventAsResultWithResponse performs a GET /start/meet/{meet_id}/event/{event_id}/results (the `GetStartsByMeetingAndEventAsResult` operationId) request.
 	//
@@ -8757,6 +8951,68 @@ func (r GetStartByMeetingAndEventAndHeatAndLaneResponse) ContentType() string {
 	return ""
 }
 
+type SetHeatLineupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]Start
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetHeatLineupResponse) GetJSON200() *[]Start {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetHeatLineupResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SetHeatLineupResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetHeatLineupResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SetHeatLineupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetHeatLineupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetHeatLineupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetHeatLineupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetStartsByMeetingAndEventAsResultResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -10011,6 +10267,46 @@ func (c *ClientWithResponses) GetStartByMeetingAndEventAndHeatAndLaneWithRespons
 		return nil, err
 	}
 	return ParseGetStartByMeetingAndEventAndHeatAndLaneResponse(rsp)
+}
+
+// SetHeatLineupWithBodyWithResponse Set the complete line-up of a heat
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup (the `SetHeatLineup` operationId).
+func (c *ClientWithResponses) SetHeatLineupWithBodyWithResponse(ctx context.Context, meetId string, eventId int, heatId int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetHeatLineupResponse, error) {
+	rsp, err := c.SetHeatLineupWithBody(ctx, meetId, eventId, heatId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetHeatLineupResponse(rsp)
+}
+
+// SetHeatLineupWithResponse Set the complete line-up of a heat
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// The body is the complete desired line-up of the heat. Existing starts of the heat are matched by `athlete`,
+// else by `athlete_name` + `athlete_year`. Matched starts get the new `lane` and `style` (empty athlete fields
+// are filled); entries without a match are created; starts of the heat that are not in the line-up are deleted
+// (with their disqualification). Creates the heat if it doesn't exist. Responds with the heat's starts.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup (the `SetHeatLineup` operationId).
+func (c *ClientWithResponses) SetHeatLineupWithResponse(ctx context.Context, meetId string, eventId int, heatId int, body SetHeatLineupJSONRequestBody, reqEditors ...RequestEditorFn) (*SetHeatLineupResponse, error) {
+	rsp, err := c.SetHeatLineup(ctx, meetId, eventId, heatId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetHeatLineupResponse(rsp)
 }
 
 // GetStartsByMeetingAndEventAsResultWithResponse performs a GET /start/meet/{meet_id}/event/{event_id}/results (the `GetStartsByMeetingAndEventAsResult` operationId) request.
@@ -12079,6 +12375,53 @@ func ParseGetStartByMeetingAndEventAndHeatAndLaneResponse(rsp *http.Response) (*
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetHeatLineupResponse parses an HTTP response from a SetHeatLineupWithResponse call
+func ParseSetHeatLineupResponse(rsp *http.Response) (*SetHeatLineupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetHeatLineupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Start
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 

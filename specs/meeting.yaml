@@ -1485,6 +1485,219 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /meeting/meet/{meet_id}/settings:
+    get:
+      tags:
+        - meeting-settings
+      operationId: listMeetingSettings
+      x-permission: meeting
+      description: >-
+        Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. The meeting's
+        settings documents without `data`, sorted by `kind`; empty if there are none. Cheap enough for polling: fetch
+        a kind with `GET .../settings/{kind}` only when its `version` changed.
+      parameters:
+        - $ref: '#/components/parameters/SettingsMeetId'
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingSettingsInfo'
+        "401":
+          description: Unauthorized (no or invalid token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        "403":
+          description: Forbidden (not an admin or a manager of this meeting)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /meeting/meet/{meet_id}/settings/{kind}:
+    get:
+      tags:
+        - meeting-settings
+      operationId: getMeetingSettings
+      x-permission: meeting
+      description: >-
+        Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. One settings
+        document with its `data`.
+      parameters:
+        - $ref: '#/components/parameters/SettingsMeetId'
+        - $ref: '#/components/parameters/SettingsKind'
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingSettings'
+        "400":
+          description: Bad Request (invalid `kind`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Not Found (no settings of this kind for the meeting)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized (no or invalid token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        "403":
+          description: Forbidden (not an admin or a manager of this meeting)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags:
+        - meeting-settings
+      operationId: putMeetingSettings
+      x-permission: meeting
+      description: >-
+        Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data`
+        if `version` is the stored version (`0`: no document exists yet) and returns the document with
+        `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise
+        nothing is written and the answer is 409 with the stored document, so the client can let the user decide.
+        To overwrite after a conflict, send the same data again with `current.version`.
+      parameters:
+        - $ref: '#/components/parameters/SettingsMeetId'
+        - $ref: '#/components/parameters/SettingsKind'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingSettingsWrite'
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingSettings'
+        "400":
+          description: Bad Request (invalid `kind`, body, `version` missing or negative, `data` not a JSON object)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Not Found (`version` > 0 but no document exists, e.g. it was deleted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: Conflict (`version` is not the stored version; `current` is the stored document)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingSettingsConflict'
+        "413":
+          description: Payload Too Large (`data` larger than 8 MB as compact JSON)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized (no or invalid token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        "403":
+          description: Forbidden (not an admin or a manager of this meeting)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+        - meeting-settings
+      operationId: deleteMeetingSettings
+      x-permission: meeting
+      description: >-
+        Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the
+        settings document regardless of its version.
+      parameters:
+        - $ref: '#/components/parameters/SettingsMeetId'
+        - $ref: '#/components/parameters/SettingsKind'
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request (invalid `kind`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Not Found (no settings of this kind for the meeting)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          description: Unauthorized (no or invalid token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        "403":
+          description: Forbidden (not an admin or a manager of this meeting)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthError'
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /meeting/{id}:
     get:
       tags:
@@ -2058,6 +2271,21 @@ components:
       in: header
       name: X-Swimresults-Service
       description: Shared service-to-service key; bypasses permission checks. Internal use only.
+  parameters:
+    SettingsMeetId:
+      name: meet_id
+      in: path
+      required: true
+      schema:
+        type: string
+    SettingsKind:
+      name: kind
+      in: path
+      required: true
+      description: Settings kind, e.g. `lineup-rules` or `display` (Manager app).
+      schema:
+        type: string
+        pattern: ^[a-z0-9-]{1,40}$
   schemas:
     Error:
       type: object
@@ -2439,6 +2667,91 @@ components:
         - layout
         - added_at
         - updated_at
+    MeetingSettings:
+      type: object
+      description: >-
+        A versioned settings document of a meeting, one per `kind`. The service never interprets `data`; its shape is
+        defined by the client that owns the kind.
+      properties:
+        _id:
+          type: string
+          pattern: ^[0-9a-fA-F]{24}$
+          description: MongoDB ObjectID (hex)
+          x-go-name: Identifier
+        meeting:
+          type: string
+        kind:
+          type: string
+        version:
+          type: integer
+          description: Starts at 1, increases by 1 with every write.
+        data:
+          type: object
+          additionalProperties: true
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+          description: Keycloak user id (`sub`) of the last writer, or `service`.
+      required:
+        - _id
+        - meeting
+        - kind
+        - version
+        - data
+        - updated_at
+        - updated_by
+    MeetingSettingsInfo:
+      type: object
+      description: A settings document without its `data`.
+      properties:
+        kind:
+          type: string
+        version:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          type: string
+      required:
+        - kind
+        - version
+        - updated_at
+        - updated_by
+    MeetingSettingsWrite:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The version the client last saw; `0` creates the document.
+        data:
+          type: object
+          additionalProperties: true
+          description: Any JSON object, at most 8 MB as compact JSON.
+      required:
+        - version
+        - data
+    AuthError:
+      type: object
+      description: Error of the auth middleware (service-core), unlike `Error` keyed `error`.
+      properties:
+        error:
+          type: string
+      required:
+        - error
+    MeetingSettingsConflict:
+      type: object
+      properties:
+        message:
+          type: string
+        current:
+          $ref: '#/components/schemas/MeetingSettings'
+      required:
+        - message
+        - current
     MeetingApproval:
       type: string
       description: >-

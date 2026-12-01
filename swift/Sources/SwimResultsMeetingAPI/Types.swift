@@ -229,6 +229,26 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /meeting/meet/{meet_id}`.
     /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/get(getMeetingByMeetId)`.
     func getMeetingByMeetId(_ input: Operations.GetMeetingByMeetId.Input) async throws -> Operations.GetMeetingByMeetId.Output
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. The meeting's settings documents without `data`, sorted by `kind`; empty if there are none. Cheap enough for polling: fetch a kind with `GET .../settings/{kind}` only when its `version` changed.
+    ///
+    /// - Remark: HTTP `GET /meeting/meet/{meet_id}/settings`.
+    /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/settings/get(listMeetingSettings)`.
+    func listMeetingSettings(_ input: Operations.ListMeetingSettings.Input) async throws -> Operations.ListMeetingSettings.Output
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. One settings document with its `data`.
+    ///
+    /// - Remark: HTTP `GET /meeting/meet/{meet_id}/settings/{kind}`.
+    /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/settings/{kind}/get(getMeetingSettings)`.
+    func getMeetingSettings(_ input: Operations.GetMeetingSettings.Input) async throws -> Operations.GetMeetingSettings.Output
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+    ///
+    /// - Remark: HTTP `PUT /meeting/meet/{meet_id}/settings/{kind}`.
+    /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/settings/{kind}/put(putMeetingSettings)`.
+    func putMeetingSettings(_ input: Operations.PutMeetingSettings.Input) async throws -> Operations.PutMeetingSettings.Output
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the settings document regardless of its version.
+    ///
+    /// - Remark: HTTP `DELETE /meeting/meet/{meet_id}/settings/{kind}`.
+    /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/settings/{kind}/delete(deleteMeetingSettings)`.
+    func deleteMeetingSettings(_ input: Operations.DeleteMeetingSettings.Input) async throws -> Operations.DeleteMeetingSettings.Output
     /// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
     ///
     /// - Remark: HTTP `GET /meeting/{id}`.
@@ -849,6 +869,60 @@ extension APIProtocol {
         headers: Operations.GetMeetingByMeetId.Input.Headers = .init()
     ) async throws -> Operations.GetMeetingByMeetId.Output {
         try await getMeetingByMeetId(Operations.GetMeetingByMeetId.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. The meeting's settings documents without `data`, sorted by `kind`; empty if there are none. Cheap enough for polling: fetch a kind with `GET .../settings/{kind}` only when its `version` changed.
+    ///
+    /// - Remark: HTTP `GET /meeting/meet/{meet_id}/settings`.
+    /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/settings/get(listMeetingSettings)`.
+    public func listMeetingSettings(
+        path: Operations.ListMeetingSettings.Input.Path,
+        headers: Operations.ListMeetingSettings.Input.Headers = .init()
+    ) async throws -> Operations.ListMeetingSettings.Output {
+        try await listMeetingSettings(Operations.ListMeetingSettings.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. One settings document with its `data`.
+    ///
+    /// - Remark: HTTP `GET /meeting/meet/{meet_id}/settings/{kind}`.
+    /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/settings/{kind}/get(getMeetingSettings)`.
+    public func getMeetingSettings(
+        path: Operations.GetMeetingSettings.Input.Path,
+        headers: Operations.GetMeetingSettings.Input.Headers = .init()
+    ) async throws -> Operations.GetMeetingSettings.Output {
+        try await getMeetingSettings(Operations.GetMeetingSettings.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+    ///
+    /// - Remark: HTTP `PUT /meeting/meet/{meet_id}/settings/{kind}`.
+    /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/settings/{kind}/put(putMeetingSettings)`.
+    public func putMeetingSettings(
+        path: Operations.PutMeetingSettings.Input.Path,
+        headers: Operations.PutMeetingSettings.Input.Headers = .init(),
+        body: Operations.PutMeetingSettings.Input.Body
+    ) async throws -> Operations.PutMeetingSettings.Output {
+        try await putMeetingSettings(Operations.PutMeetingSettings.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the settings document regardless of its version.
+    ///
+    /// - Remark: HTTP `DELETE /meeting/meet/{meet_id}/settings/{kind}`.
+    /// - Remark: Generated from `#/paths//meeting/meet/{meet_id}/settings/{kind}/delete(deleteMeetingSettings)`.
+    public func deleteMeetingSettings(
+        path: Operations.DeleteMeetingSettings.Input.Path,
+        headers: Operations.DeleteMeetingSettings.Input.Headers = .init()
+    ) async throws -> Operations.DeleteMeetingSettings.Output {
+        try await deleteMeetingSettings(Operations.DeleteMeetingSettings.Input(
             path: path,
             headers: headers
         ))

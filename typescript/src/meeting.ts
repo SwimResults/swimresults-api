@@ -496,6 +496,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/meeting/meet/{meet_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. The meeting's settings documents without `data`, sorted by `kind`; empty if there are none. Cheap enough for polling: fetch a kind with `GET .../settings/{kind}` only when its `version` changed. */
+        get: operations["listMeetingSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meeting/meet/{meet_id}/settings/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. One settings document with its `data`. */
+        get: operations["getMeetingSettings"];
+        /** @description Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`. */
+        put: operations["putMeetingSettings"];
+        post?: never;
+        /** @description Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the settings document regardless of its version. */
+        delete: operations["deleteMeetingSettings"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/meeting/{id}": {
         parameters: {
             query?: never;
@@ -828,6 +864,46 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        /** @description A versioned settings document of a meeting, one per `kind`. The service never interprets `data`; its shape is defined by the client that owns the kind. */
+        MeetingSettings: {
+            /** @description MongoDB ObjectID (hex) */
+            _id: string;
+            meeting: string;
+            kind: string;
+            /** @description Starts at 1, increases by 1 with every write. */
+            version: number;
+            data: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Keycloak user id (`sub`) of the last writer, or `service`. */
+            updated_by: string;
+        };
+        /** @description A settings document without its `data`. */
+        MeetingSettingsInfo: {
+            kind: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+            updated_by: string;
+        };
+        MeetingSettingsWrite: {
+            /** @description The version the client last saw; `0` creates the document. */
+            version: number;
+            /** @description Any JSON object, at most 8 MB as compact JSON. */
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description Error of the auth middleware (service-core), unlike `Error` keyed `error`. */
+        AuthError: {
+            error: string;
+        };
+        MeetingSettingsConflict: {
+            message: string;
+            current: components["schemas"]["MeetingSettings"];
+        };
         /**
          * @description Review state of a meeting. New meetings start as `PENDING` and are hidden from the public lists until an admin sets `APPROVED`. Absent means `APPROVED` (meetings created before the review existed).
          * @enum {string}
@@ -902,7 +978,11 @@ export interface components {
         };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        SettingsMeetId: string;
+        /** @description Settings kind, e.g. `lineup-rules` or `display` (Manager app). */
+        SettingsKind: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -923,6 +1003,11 @@ export type Incident = components['schemas']['Incident'];
 export type IncidentDateRequest = components['schemas']['IncidentDateRequest'];
 export type Location = components['schemas']['Location'];
 export type Meeting = components['schemas']['Meeting'];
+export type MeetingSettings = components['schemas']['MeetingSettings'];
+export type MeetingSettingsInfo = components['schemas']['MeetingSettingsInfo'];
+export type MeetingSettingsWrite = components['schemas']['MeetingSettingsWrite'];
+export type AuthError = components['schemas']['AuthError'];
+export type MeetingSettingsConflict = components['schemas']['MeetingSettingsConflict'];
 export type MeetingApproval = components['schemas']['MeetingApproval'];
 export type MeetingIterationRequest = components['schemas']['MeetingIterationRequest'];
 export type MeetingApprovalRequest = components['schemas']['MeetingApprovalRequest'];
@@ -932,6 +1017,8 @@ export type MeetingData = components['schemas']['MeetingData'];
 export type Sponsor = components['schemas']['Sponsor'];
 export type MeetingLayout = components['schemas']['MeetingLayout'];
 export type ColorSet = components['schemas']['ColorSet'];
+export type ParameterSettingsMeetId = components['parameters']['SettingsMeetId'];
+export type ParameterSettingsKind = components['parameters']['SettingsKind'];
 export type $defs = Record<string, never>;
 export interface operations {
     actuator: {
@@ -2604,6 +2691,282 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: components["parameters"]["SettingsMeetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingSettingsInfo"][];
+                };
+            };
+            /** @description Unauthorized (no or invalid token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Forbidden (not an admin or a manager of this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: components["parameters"]["SettingsMeetId"];
+                /** @description Settings kind, e.g. `lineup-rules` or `display` (Manager app). */
+                kind: components["parameters"]["SettingsKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingSettings"];
+                };
+            };
+            /** @description Bad Request (invalid `kind`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized (no or invalid token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Forbidden (not an admin or a manager of this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Not Found (no settings of this kind for the meeting) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: components["parameters"]["SettingsMeetId"];
+                /** @description Settings kind, e.g. `lineup-rules` or `display` (Manager app). */
+                kind: components["parameters"]["SettingsKind"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeetingSettingsWrite"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingSettings"];
+                };
+            };
+            /** @description Bad Request (invalid `kind`, body, `version` missing or negative, `data` not a JSON object) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized (no or invalid token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Forbidden (not an admin or a manager of this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Not Found (`version` > 0 but no document exists, e.g. it was deleted) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Conflict (`version` is not the stored version; `current` is the stored document) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingSettingsConflict"];
+                };
+            };
+            /** @description Payload Too Large (`data` larger than 8 MB as compact JSON) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteMeetingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: components["parameters"]["SettingsMeetId"];
+                /** @description Settings kind, e.g. `lineup-rules` or `display` (Manager app). */
+                kind: components["parameters"]["SettingsKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request (invalid `kind`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized (no or invalid token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Forbidden (not an admin or a manager of this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Not Found (no settings of this kind for the meeting) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

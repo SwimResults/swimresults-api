@@ -91,6 +91,11 @@ type AgeGroup struct {
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
+// AuthError Error of the auth middleware (service-core), unlike `Error` keyed `error`.
+type AuthError struct {
+	Error string `json:"error"`
+}
+
 // ColorSet defines model for ColorSet.
 type ColorSet struct {
 	Contrast  string `json:"contrast,omitempty"`
@@ -310,6 +315,46 @@ type MeetingSeries struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+// MeetingSettings A versioned settings document of a meeting, one per `kind`. The service never interprets `data`; its shape is defined by the client that owns the kind.
+type MeetingSettings struct {
+	// Identifier MongoDB ObjectID (hex)
+	Identifier string                 `json:"_id"`
+	Data       map[string]interface{} `json:"data"`
+	Kind       string                 `json:"kind"`
+	Meeting    string                 `json:"meeting"`
+	UpdatedAt  time.Time              `json:"updated_at"`
+
+	// UpdatedBy Keycloak user id (`sub`) of the last writer, or `service`.
+	UpdatedBy string `json:"updated_by"`
+
+	// Version Starts at 1, increases by 1 with every write.
+	Version int `json:"version"`
+}
+
+// MeetingSettingsConflict defines model for MeetingSettingsConflict.
+type MeetingSettingsConflict struct {
+	// Current A versioned settings document of a meeting, one per `kind`. The service never interprets `data`; its shape is defined by the client that owns the kind.
+	Current MeetingSettings `json:"current"`
+	Message string          `json:"message"`
+}
+
+// MeetingSettingsInfo A settings document without its `data`.
+type MeetingSettingsInfo struct {
+	Kind      string    `json:"kind"`
+	UpdatedAt time.Time `json:"updated_at"`
+	UpdatedBy string    `json:"updated_by"`
+	Version   int       `json:"version"`
+}
+
+// MeetingSettingsWrite defines model for MeetingSettingsWrite.
+type MeetingSettingsWrite struct {
+	// Data Any JSON object, at most 8 MB as compact JSON.
+	Data map[string]interface{} `json:"data"`
+
+	// Version The version the client last saw; `0` creates the document.
+	Version int `json:"version"`
+}
+
 // ObjectId MongoDB ObjectID (hex)
 type ObjectId = string
 
@@ -346,6 +391,12 @@ type Style struct {
 	Name       string   `json:"name,omitempty"`
 	Relay      bool     `json:"relay,omitempty"`
 }
+
+// SettingsKind defines model for SettingsKind.
+type SettingsKind = string
+
+// SettingsMeetId defines model for SettingsMeetId.
+type SettingsMeetId = string
 
 // IncrementDownloadsTextBody defines parameters for IncrementDownloads.
 type IncrementDownloadsTextBody = string
@@ -408,6 +459,9 @@ type SetMeetingApprovalJSONRequestBody = MeetingApprovalRequest
 
 // AddMeetingIterationJSONRequestBody defines body for AddMeetingIteration for application/json ContentType.
 type AddMeetingIterationJSONRequestBody = MeetingIterationRequest
+
+// PutMeetingSettingsJSONRequestBody defines body for PutMeetingSettings for application/json ContentType.
+type PutMeetingSettingsJSONRequestBody = MeetingSettingsWrite
 
 // AddMeetingSeriesJSONRequestBody defines body for AddMeetingSeries for application/json ContentType.
 type AddMeetingSeriesJSONRequestBody = MeetingSeries
@@ -855,6 +909,33 @@ type ClientInterface interface {
 	//
 	// Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 	GetMeetingByMeetId(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMeetingSettings performs a GET /meeting/meet/{meet_id}/settings (the `ListMeetingSettings` operationId) request.
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. The meeting's settings documents without `data`, sorted by `kind`; empty if there are none. Cheap enough for polling: fetch a kind with `GET .../settings/{kind}` only when its `version` changed.
+	ListMeetingSettings(ctx context.Context, meetId SettingsMeetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteMeetingSettings performs a DELETE /meeting/meet/{meet_id}/settings/{kind} (the `DeleteMeetingSettings` operationId) request.
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the settings document regardless of its version.
+	DeleteMeetingSettings(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMeetingSettings performs a GET /meeting/meet/{meet_id}/settings/{kind} (the `GetMeetingSettings` operationId) request.
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. One settings document with its `data`.
+	GetMeetingSettings(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMeetingSettingsWithBody performs a PUT /meeting/meet/{meet_id}/settings/{kind} (the `PutMeetingSettings` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+	PutMeetingSettingsWithBody(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMeetingSettings performs a PUT /meeting/meet/{meet_id}/settings/{kind} (the `PutMeetingSettings` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+	PutMeetingSettings(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, body PutMeetingSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveMeeting performs a DELETE /meeting/{id} (the `RemoveMeeting` operationId) request.
 	//
@@ -1951,6 +2032,83 @@ func (c *Client) GetManageableMeetings(ctx context.Context, reqEditors ...Reques
 // Public — no authentication required. A meeting that isn't approved is returned only to admins, its managers (`meet_id` in the token `events` claim) and service-key callers; everyone else gets 404.
 func (c *Client) GetMeetingByMeetId(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMeetingByMeetIdRequest(c.Server, meetId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMeetingSettings performs a GET /meeting/meet/{meet_id}/settings (the `ListMeetingSettings` operationId) request.
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. The meeting's settings documents without `data`, sorted by `kind`; empty if there are none. Cheap enough for polling: fetch a kind with `GET .../settings/{kind}` only when its `version` changed.
+func (c *Client) ListMeetingSettings(ctx context.Context, meetId SettingsMeetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMeetingSettingsRequest(c.Server, meetId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteMeetingSettings performs a DELETE /meeting/meet/{meet_id}/settings/{kind} (the `DeleteMeetingSettings` operationId) request.
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the settings document regardless of its version.
+func (c *Client) DeleteMeetingSettings(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteMeetingSettingsRequest(c.Server, meetId, kind)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetMeetingSettings performs a GET /meeting/meet/{meet_id}/settings/{kind} (the `GetMeetingSettings` operationId) request.
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. One settings document with its `data`.
+func (c *Client) GetMeetingSettings(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMeetingSettingsRequest(c.Server, meetId, kind)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMeetingSettingsWithBody performs a PUT /meeting/meet/{meet_id}/settings/{kind} (the `PutMeetingSettings` operationId) request,
+// with any type of body and a specified content type.
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+func (c *Client) PutMeetingSettingsWithBody(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMeetingSettingsRequestWithBody(c.Server, meetId, kind, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMeetingSettings performs a PUT /meeting/meet/{meet_id}/settings/{kind} (the `PutMeetingSettings` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+func (c *Client) PutMeetingSettings(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, body PutMeetingSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMeetingSettingsRequest(c.Server, meetId, kind, body)
 	if err != nil {
 		return nil, err
 	}
@@ -3971,6 +4129,176 @@ func NewGetMeetingByMeetIdRequest(server string, meetId string) (*http.Request, 
 	return req, nil
 }
 
+// NewListMeetingSettingsRequest constructs an http.Request for the ListMeetingSettings method
+func NewListMeetingSettingsRequest(server string, meetId SettingsMeetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/meeting/meet/%s/settings", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteMeetingSettingsRequest constructs an http.Request for the DeleteMeetingSettings method
+func NewDeleteMeetingSettingsRequest(server string, meetId SettingsMeetId, kind SettingsKind) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/meeting/meet/%s/settings/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMeetingSettingsRequest constructs an http.Request for the GetMeetingSettings method
+func NewGetMeetingSettingsRequest(server string, meetId SettingsMeetId, kind SettingsKind) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/meeting/meet/%s/settings/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutMeetingSettingsRequest calls the generic PutMeetingSettings builder with application/json body
+func NewPutMeetingSettingsRequest(server string, meetId SettingsMeetId, kind SettingsKind, body PutMeetingSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMeetingSettingsRequestWithBody(server, meetId, kind, "application/json", bodyReader)
+}
+
+// NewPutMeetingSettingsRequestWithBody constructs an http.Request for the PutMeetingSettings method, with any body, and a specified content type
+func NewPutMeetingSettingsRequestWithBody(server string, meetId SettingsMeetId, kind SettingsKind, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "kind", kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/meeting/meet/%s/settings/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewRemoveMeetingRequest constructs an http.Request for the RemoveMeeting method
 func NewRemoveMeetingRequest(server string, id ObjectId) (*http.Request, error) {
 	var err error
@@ -4921,6 +5249,41 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetMeetingByMeetIdWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetMeetingByMeetIdResponse, error)
+
+	// ListMeetingSettingsWithResponse performs a GET /meeting/meet/{meet_id}/settings (the `ListMeetingSettings` operationId) request.
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. The meeting's settings documents without `data`, sorted by `kind`; empty if there are none. Cheap enough for polling: fetch a kind with `GET .../settings/{kind}` only when its `version` changed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	ListMeetingSettingsWithResponse(ctx context.Context, meetId SettingsMeetId, reqEditors ...RequestEditorFn) (*ListMeetingSettingsResponse, error)
+
+	// DeleteMeetingSettingsWithResponse performs a DELETE /meeting/meet/{meet_id}/settings/{kind} (the `DeleteMeetingSettings` operationId) request.
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the settings document regardless of its version.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	DeleteMeetingSettingsWithResponse(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, reqEditors ...RequestEditorFn) (*DeleteMeetingSettingsResponse, error)
+
+	// GetMeetingSettingsWithResponse performs a GET /meeting/meet/{meet_id}/settings/{kind} (the `GetMeetingSettings` operationId) request.
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. One settings document with its `data`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	GetMeetingSettingsWithResponse(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, reqEditors ...RequestEditorFn) (*GetMeetingSettingsResponse, error)
+
+	// PutMeetingSettingsWithBodyWithResponse performs a PUT /meeting/meet/{meet_id}/settings/{kind} (the `PutMeetingSettings` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	PutMeetingSettingsWithBodyWithResponse(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMeetingSettingsResponse, error)
+
+	// PutMeetingSettingsWithResponse performs a PUT /meeting/meet/{meet_id}/settings/{kind} (the `PutMeetingSettings` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+	PutMeetingSettingsWithResponse(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, body PutMeetingSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMeetingSettingsResponse, error)
 
 	// RemoveMeetingWithResponse performs a DELETE /meeting/{id} (the `RemoveMeeting` operationId) request.
 	//
@@ -7501,6 +7864,303 @@ func (r GetMeetingByMeetIdResponse) ContentType() string {
 	return ""
 }
 
+type ListMeetingSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]MeetingSettingsInfo
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AuthError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AuthError
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMeetingSettingsResponse) GetJSON200() *[]MeetingSettingsInfo {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListMeetingSettingsResponse) GetJSON401() *AuthError {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ListMeetingSettingsResponse) GetJSON403() *AuthError {
+	return r.JSON403
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r ListMeetingSettingsResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMeetingSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMeetingSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMeetingSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMeetingSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteMeetingSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AuthError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AuthError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r DeleteMeetingSettingsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r DeleteMeetingSettingsResponse) GetJSON401() *AuthError {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r DeleteMeetingSettingsResponse) GetJSON403() *AuthError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r DeleteMeetingSettingsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r DeleteMeetingSettingsResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteMeetingSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteMeetingSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteMeetingSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteMeetingSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMeetingSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MeetingSettings
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AuthError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AuthError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMeetingSettingsResponse) GetJSON200() *MeetingSettings {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetMeetingSettingsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetMeetingSettingsResponse) GetJSON401() *AuthError {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r GetMeetingSettingsResponse) GetJSON403() *AuthError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetMeetingSettingsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r GetMeetingSettingsResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMeetingSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMeetingSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMeetingSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMeetingSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMeetingSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MeetingSettings
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *AuthError
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *AuthError
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *MeetingSettingsConflict
+	// JSON413 the response for an HTTP 413 `application/json` response
+	JSON413 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutMeetingSettingsResponse) GetJSON200() *MeetingSettings {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutMeetingSettingsResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutMeetingSettingsResponse) GetJSON401() *AuthError {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r PutMeetingSettingsResponse) GetJSON403() *AuthError {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutMeetingSettingsResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PutMeetingSettingsResponse) GetJSON409() *MeetingSettingsConflict {
+	return r.JSON409
+}
+
+// GetJSON413 returns the response for an HTTP 413 `application/json` response
+func (r PutMeetingSettingsResponse) GetJSON413() *Error {
+	return r.JSON413
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r PutMeetingSettingsResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMeetingSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMeetingSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMeetingSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMeetingSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RemoveMeetingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -9017,6 +9677,71 @@ func (c *ClientWithResponses) GetMeetingByMeetIdWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetMeetingByMeetIdResponse(rsp)
+}
+
+// ListMeetingSettingsWithResponse performs a GET /meeting/meet/{meet_id}/settings (the `ListMeetingSettings` operationId) request.
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. The meeting's settings documents without `data`, sorted by `kind`; empty if there are none. Cheap enough for polling: fetch a kind with `GET .../settings/{kind}` only when its `version` changed.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) ListMeetingSettingsWithResponse(ctx context.Context, meetId SettingsMeetId, reqEditors ...RequestEditorFn) (*ListMeetingSettingsResponse, error) {
+	rsp, err := c.ListMeetingSettings(ctx, meetId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMeetingSettingsResponse(rsp)
+}
+
+// DeleteMeetingSettingsWithResponse performs a DELETE /meeting/meet/{meet_id}/settings/{kind} (the `DeleteMeetingSettings` operationId) request.
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the settings document regardless of its version.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) DeleteMeetingSettingsWithResponse(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, reqEditors ...RequestEditorFn) (*DeleteMeetingSettingsResponse, error) {
+	rsp, err := c.DeleteMeetingSettings(ctx, meetId, kind, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteMeetingSettingsResponse(rsp)
+}
+
+// GetMeetingSettingsWithResponse performs a GET /meeting/meet/{meet_id}/settings/{kind} (the `GetMeetingSettings` operationId) request.
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. One settings document with its `data`.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) GetMeetingSettingsWithResponse(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, reqEditors ...RequestEditorFn) (*GetMeetingSettingsResponse, error) {
+	rsp, err := c.GetMeetingSettings(ctx, meetId, kind, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMeetingSettingsResponse(rsp)
+}
+
+// PutMeetingSettingsWithBodyWithResponse performs a PUT /meeting/meet/{meet_id}/settings/{kind} (the `PutMeetingSettings` operationId) request,
+// with any type of body and a specified content type.
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) PutMeetingSettingsWithBodyWithResponse(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMeetingSettingsResponse, error) {
+	rsp, err := c.PutMeetingSettingsWithBody(ctx, meetId, kind, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMeetingSettingsResponse(rsp)
+}
+
+// PutMeetingSettingsWithResponse performs a PUT /meeting/meet/{meet_id}/settings/{kind} (the `PutMeetingSettings` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Stores `data` if `version` is the stored version (`0`: no document exists yet) and returns the document with `version + 1`, `updated_at` and `updated_by` (token `sub`, or `service` for service-key calls). Otherwise nothing is written and the answer is 409 with the stored document, so the client can let the user decide. To overwrite after a conflict, send the same data again with `current.version`.
+func (c *ClientWithResponses) PutMeetingSettingsWithResponse(ctx context.Context, meetId SettingsMeetId, kind SettingsKind, body PutMeetingSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMeetingSettingsResponse, error) {
+	rsp, err := c.PutMeetingSettings(ctx, meetId, kind, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMeetingSettingsResponse(rsp)
 }
 
 // RemoveMeetingWithResponse performs a DELETE /meeting/{id} (the `RemoveMeeting` operationId) request.
@@ -10994,6 +11719,246 @@ func ParseGetMeetingByMeetIdResponse(rsp *http.Response) (*GetMeetingByMeetIdRes
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMeetingSettingsResponse parses an HTTP response from a ListMeetingSettingsWithResponse call
+func ParseListMeetingSettingsResponse(rsp *http.Response) (*ListMeetingSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMeetingSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []MeetingSettingsInfo
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AuthError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AuthError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteMeetingSettingsResponse parses an HTTP response from a DeleteMeetingSettingsWithResponse call
+func ParseDeleteMeetingSettingsResponse(rsp *http.Response) (*DeleteMeetingSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteMeetingSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AuthError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AuthError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMeetingSettingsResponse parses an HTTP response from a GetMeetingSettingsWithResponse call
+func ParseGetMeetingSettingsResponse(rsp *http.Response) (*GetMeetingSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMeetingSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MeetingSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AuthError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AuthError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMeetingSettingsResponse parses an HTTP response from a PutMeetingSettingsWithResponse call
+func ParsePutMeetingSettingsResponse(rsp *http.Response) (*PutMeetingSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMeetingSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MeetingSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest AuthError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest AuthError
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest MeetingSettingsConflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 

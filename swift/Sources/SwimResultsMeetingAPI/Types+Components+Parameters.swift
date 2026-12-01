@@ -9,5 +9,12 @@
 public import Foundation
 extension Components {
     /// Types generated from the `#/components/parameters` section of the OpenAPI document.
-    public enum Parameters {}
+    public enum Parameters {
+        /// - Remark: Generated from `#/components/parameters/SettingsMeetId`.
+        public typealias SettingsMeetId = Swift.String
+        /// Settings kind, e.g. `lineup-rules` or `display` (Manager app).
+        ///
+        /// - Remark: Generated from `#/components/parameters/SettingsKind`.
+        public typealias SettingsKind = Swift.String
+    }
 }

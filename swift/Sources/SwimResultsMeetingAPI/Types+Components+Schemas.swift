@@ -839,6 +839,209 @@ extension Components {
                 case updatedAt = "updated_at"
             }
         }
+        /// A versioned settings document of a meeting, one per `kind`. The service never interprets `data`; its shape is defined by the client that owns the kind.
+        ///
+        /// - Remark: Generated from `#/components/schemas/MeetingSettings`.
+        public struct MeetingSettings: Codable, Hashable, Sendable {
+            /// MongoDB ObjectID (hex)
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeetingSettings/_id`.
+            public var _id: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MeetingSettings/meeting`.
+            public var meeting: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MeetingSettings/kind`.
+            public var kind: Swift.String
+            /// Starts at 1, increases by 1 with every write.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeetingSettings/version`.
+            public var version: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/MeetingSettings/data`.
+            public struct DataPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// - Remark: Generated from `#/components/schemas/MeetingSettings/data`.
+            public var data: Components.Schemas.MeetingSettings.DataPayload
+            /// - Remark: Generated from `#/components/schemas/MeetingSettings/updated_at`.
+            public var updatedAt: Foundation.Date
+            /// Keycloak user id (`sub`) of the last writer, or `service`.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeetingSettings/updated_by`.
+            public var updatedBy: Swift.String
+            /// Creates a new `MeetingSettings`.
+            ///
+            /// - Parameters:
+            ///   - _id: MongoDB ObjectID (hex)
+            ///   - meeting:
+            ///   - kind:
+            ///   - version: Starts at 1, increases by 1 with every write.
+            ///   - data:
+            ///   - updatedAt:
+            ///   - updatedBy: Keycloak user id (`sub`) of the last writer, or `service`.
+            public init(
+                _id: Swift.String,
+                meeting: Swift.String,
+                kind: Swift.String,
+                version: Swift.Int,
+                data: Components.Schemas.MeetingSettings.DataPayload,
+                updatedAt: Foundation.Date,
+                updatedBy: Swift.String
+            ) {
+                self._id = _id
+                self.meeting = meeting
+                self.kind = kind
+                self.version = version
+                self.data = data
+                self.updatedAt = updatedAt
+                self.updatedBy = updatedBy
+            }
+            public enum CodingKeys: String, CodingKey {
+                case _id
+                case meeting
+                case kind
+                case version
+                case data
+                case updatedAt = "updated_at"
+                case updatedBy = "updated_by"
+            }
+        }
+        /// A settings document without its `data`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/MeetingSettingsInfo`.
+        public struct MeetingSettingsInfo: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MeetingSettingsInfo/kind`.
+            public var kind: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MeetingSettingsInfo/version`.
+            public var version: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/MeetingSettingsInfo/updated_at`.
+            public var updatedAt: Foundation.Date
+            /// - Remark: Generated from `#/components/schemas/MeetingSettingsInfo/updated_by`.
+            public var updatedBy: Swift.String
+            /// Creates a new `MeetingSettingsInfo`.
+            ///
+            /// - Parameters:
+            ///   - kind:
+            ///   - version:
+            ///   - updatedAt:
+            ///   - updatedBy:
+            public init(
+                kind: Swift.String,
+                version: Swift.Int,
+                updatedAt: Foundation.Date,
+                updatedBy: Swift.String
+            ) {
+                self.kind = kind
+                self.version = version
+                self.updatedAt = updatedAt
+                self.updatedBy = updatedBy
+            }
+            public enum CodingKeys: String, CodingKey {
+                case kind
+                case version
+                case updatedAt = "updated_at"
+                case updatedBy = "updated_by"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MeetingSettingsWrite`.
+        public struct MeetingSettingsWrite: Codable, Hashable, Sendable {
+            /// The version the client last saw; `0` creates the document.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeetingSettingsWrite/version`.
+            public var version: Swift.Int
+            /// Any JSON object, at most 8 MB as compact JSON.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeetingSettingsWrite/data`.
+            public struct DataPayload: Codable, Hashable, Sendable {
+                /// A container of undocumented properties.
+                public var additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer
+                /// Creates a new `DataPayload`.
+                ///
+                /// - Parameters:
+                ///   - additionalProperties: A container of undocumented properties.
+                public init(additionalProperties: OpenAPIRuntime.OpenAPIObjectContainer = .init()) {
+                    self.additionalProperties = additionalProperties
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    additionalProperties = try decoder.decodeAdditionalProperties(knownKeys: [])
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try encoder.encodeAdditionalProperties(additionalProperties)
+                }
+            }
+            /// Any JSON object, at most 8 MB as compact JSON.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MeetingSettingsWrite/data`.
+            public var data: Components.Schemas.MeetingSettingsWrite.DataPayload
+            /// Creates a new `MeetingSettingsWrite`.
+            ///
+            /// - Parameters:
+            ///   - version: The version the client last saw; `0` creates the document.
+            ///   - data: Any JSON object, at most 8 MB as compact JSON.
+            public init(
+                version: Swift.Int,
+                data: Components.Schemas.MeetingSettingsWrite.DataPayload
+            ) {
+                self.version = version
+                self.data = data
+            }
+            public enum CodingKeys: String, CodingKey {
+                case version
+                case data
+            }
+        }
+        /// Error of the auth middleware (service-core), unlike `Error` keyed `error`.
+        ///
+        /// - Remark: Generated from `#/components/schemas/AuthError`.
+        public struct AuthError: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/AuthError/error`.
+            public var error: Swift.String
+            /// Creates a new `AuthError`.
+            ///
+            /// - Parameters:
+            ///   - error:
+            public init(error: Swift.String) {
+                self.error = error
+            }
+            public enum CodingKeys: String, CodingKey {
+                case error
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MeetingSettingsConflict`.
+        public struct MeetingSettingsConflict: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MeetingSettingsConflict/message`.
+            public var message: Swift.String
+            /// - Remark: Generated from `#/components/schemas/MeetingSettingsConflict/current`.
+            public var current: Components.Schemas.MeetingSettings
+            /// Creates a new `MeetingSettingsConflict`.
+            ///
+            /// - Parameters:
+            ///   - message:
+            ///   - current:
+            public init(
+                message: Swift.String,
+                current: Components.Schemas.MeetingSettings
+            ) {
+                self.message = message
+                self.current = current
+            }
+            public enum CodingKeys: String, CodingKey {
+                case message
+                case current
+            }
+        }
         /// Review state of a meeting. New meetings start as `PENDING` and are hidden from the public lists until an admin sets `APPROVED`. Absent means `APPROVED` (meetings created before the review existed).
         ///
         /// - Remark: Generated from `#/components/schemas/MeetingApproval`.

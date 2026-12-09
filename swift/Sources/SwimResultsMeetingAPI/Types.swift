@@ -129,6 +129,31 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /file/increment`.
     /// - Remark: Generated from `#/paths//file/increment/post(incrementDownloads)`.
     func incrementDownloads(_ input: Operations.IncrementDownloads.Input) async throws -> Operations.IncrementDownloads.Output
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. All files of the meeting, also those not in the public file list (`in_file_list` false, `hidden`), sorted by `ordering`. For the organisers' file management in the ManagerApplication.
+    ///
+    /// - Remark: HTTP `GET /file/meet/{meet_id}`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/get(getFilesOfMeeting)`.
+    func getFilesOfMeeting(_ input: Operations.GetFilesOfMeeting.Input) async throws -> Operations.GetFilesOfMeeting.Output
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Creates a file record of the meeting. `_id`, `meeting` (from the path; a different `meeting` in the body is rejected), `downloads`, `added_at` and `updated_at` are set by the service. `name` (1 to 120 characters) is required; it is a translation key in the apps (`MEETING_INFO`, `START_LIST`, `RESULTS_LIST`, …) or a name shown as written. `url` must be http(s); `path` is relative to the download server. To attach a file, upload it afterwards (`POST /file/meet/{meet_id}/{id}/upload`).
+    ///
+    /// - Remark: HTTP `POST /file/meet/{meet_id}`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/post(addFileToMeeting)`.
+    func addFileToMeeting(_ input: Operations.AddFileToMeeting.Input) async throws -> Operations.AddFileToMeeting.Output
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Changes `name`, `path`, `url`, `extension`, `in_file_list`, `hidden`, `existing` and `ordering` (all of them: send the whole record). `meeting`, `downloads` and `added_at` stay as stored. If `path` moves away from a file uploaded for this record, the upload is deleted.
+    ///
+    /// - Remark: HTTP `PUT /file/meet/{meet_id}/{id}`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/{id}/put(updateFileOfMeeting)`.
+    func updateFileOfMeeting(_ input: Operations.UpdateFileOfMeeting.Input) async throws -> Operations.UpdateFileOfMeeting.Output
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the record and the file uploaded for it, if any. Files placed on the server otherwise (SFTP, imports) are kept.
+    ///
+    /// - Remark: HTTP `DELETE /file/meet/{meet_id}/{id}`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/{id}/delete(removeFileOfMeeting)`.
+    func removeFileOfMeeting(_ input: Operations.RemoveFileOfMeeting.Input) async throws -> Operations.RemoveFileOfMeeting.Output
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
+    ///
+    /// - Remark: HTTP `POST /file/meet/{meet_id}/{id}/upload`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/{id}/upload/post(uploadFileContent)`.
+    func uploadFileContent(_ input: Operations.UploadFileContent.Input) async throws -> Operations.UploadFileContent.Output
     /// Public — no authentication required.
     ///
     /// - Remark: HTTP `GET /file/meeting/list/{meeting}`.
@@ -619,6 +644,77 @@ extension APIProtocol {
         body: Operations.IncrementDownloads.Input.Body
     ) async throws -> Operations.IncrementDownloads.Output {
         try await incrementDownloads(Operations.IncrementDownloads.Input(
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. All files of the meeting, also those not in the public file list (`in_file_list` false, `hidden`), sorted by `ordering`. For the organisers' file management in the ManagerApplication.
+    ///
+    /// - Remark: HTTP `GET /file/meet/{meet_id}`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/get(getFilesOfMeeting)`.
+    public func getFilesOfMeeting(
+        path: Operations.GetFilesOfMeeting.Input.Path,
+        headers: Operations.GetFilesOfMeeting.Input.Headers = .init()
+    ) async throws -> Operations.GetFilesOfMeeting.Output {
+        try await getFilesOfMeeting(Operations.GetFilesOfMeeting.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Creates a file record of the meeting. `_id`, `meeting` (from the path; a different `meeting` in the body is rejected), `downloads`, `added_at` and `updated_at` are set by the service. `name` (1 to 120 characters) is required; it is a translation key in the apps (`MEETING_INFO`, `START_LIST`, `RESULTS_LIST`, …) or a name shown as written. `url` must be http(s); `path` is relative to the download server. To attach a file, upload it afterwards (`POST /file/meet/{meet_id}/{id}/upload`).
+    ///
+    /// - Remark: HTTP `POST /file/meet/{meet_id}`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/post(addFileToMeeting)`.
+    public func addFileToMeeting(
+        path: Operations.AddFileToMeeting.Input.Path,
+        headers: Operations.AddFileToMeeting.Input.Headers = .init(),
+        body: Operations.AddFileToMeeting.Input.Body
+    ) async throws -> Operations.AddFileToMeeting.Output {
+        try await addFileToMeeting(Operations.AddFileToMeeting.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Changes `name`, `path`, `url`, `extension`, `in_file_list`, `hidden`, `existing` and `ordering` (all of them: send the whole record). `meeting`, `downloads` and `added_at` stay as stored. If `path` moves away from a file uploaded for this record, the upload is deleted.
+    ///
+    /// - Remark: HTTP `PUT /file/meet/{meet_id}/{id}`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/{id}/put(updateFileOfMeeting)`.
+    public func updateFileOfMeeting(
+        path: Operations.UpdateFileOfMeeting.Input.Path,
+        headers: Operations.UpdateFileOfMeeting.Input.Headers = .init(),
+        body: Operations.UpdateFileOfMeeting.Input.Body
+    ) async throws -> Operations.UpdateFileOfMeeting.Output {
+        try await updateFileOfMeeting(Operations.UpdateFileOfMeeting.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the record and the file uploaded for it, if any. Files placed on the server otherwise (SFTP, imports) are kept.
+    ///
+    /// - Remark: HTTP `DELETE /file/meet/{meet_id}/{id}`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/{id}/delete(removeFileOfMeeting)`.
+    public func removeFileOfMeeting(
+        path: Operations.RemoveFileOfMeeting.Input.Path,
+        headers: Operations.RemoveFileOfMeeting.Input.Headers = .init()
+    ) async throws -> Operations.RemoveFileOfMeeting.Output {
+        try await removeFileOfMeeting(Operations.RemoveFileOfMeeting.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
+    ///
+    /// - Remark: HTTP `POST /file/meet/{meet_id}/{id}/upload`.
+    /// - Remark: Generated from `#/paths//file/meet/{meet_id}/{id}/upload/post(uploadFileContent)`.
+    public func uploadFileContent(
+        path: Operations.UploadFileContent.Input.Path,
+        headers: Operations.UploadFileContent.Input.Headers = .init(),
+        body: Operations.UploadFileContent.Input.Body
+    ) async throws -> Operations.UploadFileContent.Output {
+        try await uploadFileContent(Operations.UploadFileContent.Input(
+            path: path,
             headers: headers,
             body: body
         ))

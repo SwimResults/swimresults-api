@@ -116,16 +116,6 @@ public protocol APIProtocol: Sendable {
     func getFiles(_ input: Operations.GetFiles.Input) async throws -> Operations.GetFiles.Output
     /// Requires realm role `manager` or `admin` (any meeting), or the service key.
     ///
-    /// - Remark: HTTP `POST /file`.
-    /// - Remark: Generated from `#/paths//file/post(addFile)`.
-    func addFile(_ input: Operations.AddFile.Input) async throws -> Operations.AddFile.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
-    ///
-    /// - Remark: HTTP `PUT /file`.
-    /// - Remark: Generated from `#/paths//file/put(updateFile)`.
-    func updateFile(_ input: Operations.UpdateFile.Input) async throws -> Operations.UpdateFile.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
-    ///
     /// - Remark: HTTP `POST /file/increment`.
     /// - Remark: Generated from `#/paths//file/increment/post(incrementDownloads)`.
     func incrementDownloads(_ input: Operations.IncrementDownloads.Input) async throws -> Operations.IncrementDownloads.Output
@@ -149,7 +139,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /file/meet/{meet_id}/{id}`.
     /// - Remark: Generated from `#/paths//file/meet/{meet_id}/{id}/delete(removeFileOfMeeting)`.
     func removeFileOfMeeting(_ input: Operations.RemoveFileOfMeeting.Input) async throws -> Operations.RemoveFileOfMeeting.Output
-    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/uploads/<meet_id>/<id>/<name>`, stored and served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
     ///
     /// - Remark: HTTP `POST /file/meet/{meet_id}/{id}/upload`.
     /// - Remark: Generated from `#/paths//file/meet/{meet_id}/{id}/upload/post(uploadFileContent)`.
@@ -169,11 +159,6 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /file/{id}`.
     /// - Remark: Generated from `#/paths//file/{id}/get(getFile)`.
     func getFile(_ input: Operations.GetFile.Input) async throws -> Operations.GetFile.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
-    ///
-    /// - Remark: HTTP `DELETE /file/{id}`.
-    /// - Remark: Generated from `#/paths//file/{id}/delete(removeFile)`.
-    func removeFile(_ input: Operations.RemoveFile.Input) async throws -> Operations.RemoveFile.Output
     /// Requires realm role `manager` or `admin` (any meeting), or the service key.
     ///
     /// - Remark: HTTP `POST /incident`.
@@ -611,32 +596,6 @@ extension APIProtocol {
     }
     /// Requires realm role `manager` or `admin` (any meeting), or the service key.
     ///
-    /// - Remark: HTTP `POST /file`.
-    /// - Remark: Generated from `#/paths//file/post(addFile)`.
-    public func addFile(
-        headers: Operations.AddFile.Input.Headers = .init(),
-        body: Operations.AddFile.Input.Body
-    ) async throws -> Operations.AddFile.Output {
-        try await addFile(Operations.AddFile.Input(
-            headers: headers,
-            body: body
-        ))
-    }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
-    ///
-    /// - Remark: HTTP `PUT /file`.
-    /// - Remark: Generated from `#/paths//file/put(updateFile)`.
-    public func updateFile(
-        headers: Operations.UpdateFile.Input.Headers = .init(),
-        body: Operations.UpdateFile.Input.Body
-    ) async throws -> Operations.UpdateFile.Output {
-        try await updateFile(Operations.UpdateFile.Input(
-            headers: headers,
-            body: body
-        ))
-    }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
-    ///
     /// - Remark: HTTP `POST /file/increment`.
     /// - Remark: Generated from `#/paths//file/increment/post(incrementDownloads)`.
     public func incrementDownloads(
@@ -704,7 +663,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
+    /// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/uploads/<meet_id>/<id>/<name>`, stored and served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
     ///
     /// - Remark: HTTP `POST /file/meet/{meet_id}/{id}/upload`.
     /// - Remark: Generated from `#/paths//file/meet/{meet_id}/{id}/upload/post(uploadFileContent)`.
@@ -754,19 +713,6 @@ extension APIProtocol {
         headers: Operations.GetFile.Input.Headers = .init()
     ) async throws -> Operations.GetFile.Output {
         try await getFile(Operations.GetFile.Input(
-            path: path,
-            headers: headers
-        ))
-    }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
-    ///
-    /// - Remark: HTTP `DELETE /file/{id}`.
-    /// - Remark: Generated from `#/paths//file/{id}/delete(removeFile)`.
-    public func removeFile(
-        path: Operations.RemoveFile.Input.Path,
-        headers: Operations.RemoveFile.Input.Headers = .init()
-    ) async throws -> Operations.RemoveFile.Output {
-        try await removeFile(Operations.RemoveFile.Input(
             path: path,
             headers: headers
         ))

@@ -439,12 +439,6 @@ type ImportEventJSONRequestBody = ImportEventRequestDto
 // UpdateEventCertificationJSONRequestBody defines body for UpdateEventCertification for application/json ContentType.
 type UpdateEventCertificationJSONRequestBody = EventCertificationRequestDto
 
-// AddFileJSONRequestBody defines body for AddFile for application/json ContentType.
-type AddFileJSONRequestBody = StorageFile
-
-// UpdateFileJSONRequestBody defines body for UpdateFile for application/json ContentType.
-type UpdateFileJSONRequestBody = StorageFile
-
 // IncrementDownloadsTextRequestBody defines body for IncrementDownloads for text/plain ContentType.
 type IncrementDownloadsTextRequestBody = IncrementDownloadsTextBody
 
@@ -724,30 +718,6 @@ type ClientInterface interface {
 	// Public — no authentication required.
 	GetFiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddFileWithBody performs a POST /file (the `AddFile` operationId) request,
-	// with any type of body and a specified content type.
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	AddFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// AddFile performs a POST /file (the `AddFile` operationId) request.
-	// Takes a body of the `application/json` content type.
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	AddFile(ctx context.Context, body AddFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UpdateFileWithBody performs a PUT /file (the `UpdateFile` operationId) request,
-	// with any type of body and a specified content type.
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	UpdateFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UpdateFile performs a PUT /file (the `UpdateFile` operationId) request.
-	// Takes a body of the `application/json` content type.
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	UpdateFile(ctx context.Context, body UpdateFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// IncrementDownloadsWithBody performs a POST /file/increment (the `IncrementDownloads` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -797,7 +767,7 @@ type ClientInterface interface {
 	// UploadFileContentWithBody performs a POST /file/meet/{meet_id}/{id}/upload (the `UploadFileContent` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/uploads/<meet_id>/<id>/<name>`, stored and served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
 	UploadFileContentWithBody(ctx context.Context, meetId FileMeetId, id FileId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFileListByMeeting performs a GET /file/meeting/list/{meeting} (the `GetFileListByMeeting` operationId) request.
@@ -809,11 +779,6 @@ type ClientInterface interface {
 	//
 	// Public — no authentication required.
 	GetFileByNameAndMeeting(ctx context.Context, meeting string, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RemoveFile performs a DELETE /file/{id} (the `RemoveFile` operationId) request.
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	RemoveFile(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFile performs a GET /file/{id} (the `GetFile` operationId) request.
 	//
@@ -1526,70 +1491,6 @@ func (c *Client) GetFiles(ctx context.Context, reqEditors ...RequestEditorFn) (*
 	return c.Client.Do(req)
 }
 
-// AddFileWithBody performs a POST /file (the `AddFile` operationId) request,
-// with any type of body and a specified content type.
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-func (c *Client) AddFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAddFileRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// AddFile performs a POST /file (the `AddFile` operationId) request.
-// Takes a body of the `application/json` content type.
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-func (c *Client) AddFile(ctx context.Context, body AddFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAddFileRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// UpdateFileWithBody performs a PUT /file (the `UpdateFile` operationId) request,
-// with any type of body and a specified content type.
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-func (c *Client) UpdateFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateFileRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// UpdateFile performs a PUT /file (the `UpdateFile` operationId) request.
-// Takes a body of the `application/json` content type.
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-func (c *Client) UpdateFile(ctx context.Context, body UpdateFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateFileRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 // IncrementDownloadsWithBody performs a POST /file/increment (the `IncrementDownloads` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -1719,7 +1620,7 @@ func (c *Client) UpdateFileOfMeeting(ctx context.Context, meetId FileMeetId, id 
 // UploadFileContentWithBody performs a POST /file/meet/{meet_id}/{id}/upload (the `UploadFileContent` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/uploads/<meet_id>/<id>/<name>`, stored and served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
 func (c *Client) UploadFileContentWithBody(ctx context.Context, meetId FileMeetId, id FileId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUploadFileContentRequestWithBody(c.Server, meetId, id, contentType, body)
 	if err != nil {
@@ -1752,21 +1653,6 @@ func (c *Client) GetFileListByMeeting(ctx context.Context, meeting string, reqEd
 // Public — no authentication required.
 func (c *Client) GetFileByNameAndMeeting(ctx context.Context, meeting string, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFileByNameAndMeetingRequest(c.Server, meeting, name)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// RemoveFile performs a DELETE /file/{id} (the `RemoveFile` operationId) request.
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-func (c *Client) RemoveFile(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRemoveFileRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -3316,86 +3202,6 @@ func NewGetFilesRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewAddFileRequest calls the generic AddFile builder with application/json body
-func NewAddFileRequest(server string, body AddFileJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewAddFileRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewAddFileRequestWithBody constructs an http.Request for the AddFile method, with any body, and a specified content type
-func NewAddFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/file")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewUpdateFileRequest calls the generic UpdateFile builder with application/json body
-func NewUpdateFileRequest(server string, body UpdateFileJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewUpdateFileRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewUpdateFileRequestWithBody constructs an http.Request for the UpdateFile method, with any body, and a specified content type
-func NewUpdateFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/file")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewIncrementDownloadsRequestWithTextBody calls the generic IncrementDownloads builder with text/plain body
 func NewIncrementDownloadsRequestWithTextBody(server string, body IncrementDownloadsTextRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -3723,40 +3529,6 @@ func NewGetFileByNameAndMeetingRequest(server string, meeting string, name strin
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewRemoveFileRequest constructs an http.Request for the RemoveFile method
-func NewRemoveFileRequest(server string, id ObjectId) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/file/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -5381,34 +5153,6 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	GetFilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFilesResponse, error)
 
-	// AddFileWithBodyWithResponse performs a POST /file (the `AddFile` operationId) request,
-	// with any type of body and a specified content type.
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	AddFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddFileResponse, error)
-
-	// AddFileWithResponse performs a POST /file (the `AddFile` operationId) request.
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	AddFileWithResponse(ctx context.Context, body AddFileJSONRequestBody, reqEditors ...RequestEditorFn) (*AddFileResponse, error)
-
-	// UpdateFileWithBodyWithResponse performs a PUT /file (the `UpdateFile` operationId) request,
-	// with any type of body and a specified content type.
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	UpdateFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFileResponse, error)
-
-	// UpdateFileWithResponse performs a PUT /file (the `UpdateFile` operationId) request.
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	UpdateFileWithResponse(ctx context.Context, body UpdateFileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFileResponse, error)
-
 	// IncrementDownloadsWithBodyWithResponse performs a POST /file/increment (the `IncrementDownloads` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -5468,7 +5212,7 @@ type ClientWithResponsesInterface interface {
 	// UploadFileContentWithBodyWithResponse performs a POST /file/meet/{meet_id}/{id}/upload (the `UploadFileContent` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
+	// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/uploads/<meet_id>/<id>/<name>`, stored and served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	UploadFileContentWithBodyWithResponse(ctx context.Context, meetId FileMeetId, id FileId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadFileContentResponse, error)
@@ -5486,13 +5230,6 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetFileByNameAndMeetingWithResponse(ctx context.Context, meeting string, name string, reqEditors ...RequestEditorFn) (*GetFileByNameAndMeetingResponse, error)
-
-	// RemoveFileWithResponse performs a DELETE /file/{id} (the `RemoveFile` operationId) request.
-	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
-	//
-	// Returns a wrapper object for the known response body format(s).
-	RemoveFileWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*RemoveFileResponse, error)
 
 	// GetFileWithResponse performs a GET /file/{id} (the `GetFile` operationId) request.
 	//
@@ -6944,109 +6681,6 @@ func (r GetFilesResponse) ContentType() string {
 	return ""
 }
 
-type AddFileResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *StorageFile
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r AddFileResponse) GetJSON200() *StorageFile {
-	return r.JSON200
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r AddFileResponse) GetJSON500() *Error {
-	return r.JSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r AddFileResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r AddFileResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AddFileResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AddFileResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type UpdateFileResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *StorageFile
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *Error
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r UpdateFileResponse) GetJSON200() *StorageFile {
-	return r.JSON200
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r UpdateFileResponse) GetJSON404() *Error {
-	return r.JSON404
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r UpdateFileResponse) GetJSON500() *Error {
-	return r.JSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r UpdateFileResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r UpdateFileResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r UpdateFileResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r UpdateFileResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type IncrementDownloadsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -7390,6 +7024,8 @@ type UploadFileContentResponse struct {
 	JSON415 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *Error
 	// JSON503 the response for an HTTP 503 `application/json` response
 	JSON503 *Error
 }
@@ -7432,6 +7068,11 @@ func (r UploadFileContentResponse) GetJSON415() *Error {
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
 func (r UploadFileContentResponse) GetJSON500() *Error {
 	return r.JSON500
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r UploadFileContentResponse) GetJSON502() *Error {
+	return r.JSON502
 }
 
 // GetJSON503 returns the response for an HTTP 503 `application/json` response
@@ -7572,54 +7213,6 @@ func (r GetFileByNameAndMeetingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetFileByNameAndMeetingResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type RemoveFileResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *Error
-	// JSON404 the response for an HTTP 404 `application/json` response
-	JSON404 *Error
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r RemoveFileResponse) GetJSON400() *Error {
-	return r.JSON400
-}
-
-// GetJSON404 returns the response for an HTTP 404 `application/json` response
-func (r RemoveFileResponse) GetJSON404() *Error {
-	return r.JSON404
-}
-
-// GetBody returns the raw response body bytes
-func (r RemoveFileResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r RemoveFileResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r RemoveFileResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r RemoveFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -10018,58 +9611,6 @@ func (c *ClientWithResponses) GetFilesWithResponse(ctx context.Context, reqEdito
 	return ParseGetFilesResponse(rsp)
 }
 
-// AddFileWithBodyWithResponse performs a POST /file (the `AddFile` operationId) request,
-// with any type of body and a specified content type.
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-//
-// Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) AddFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddFileResponse, error) {
-	rsp, err := c.AddFileWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAddFileResponse(rsp)
-}
-
-// AddFileWithResponse performs a POST /file (the `AddFile` operationId) request.
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-func (c *ClientWithResponses) AddFileWithResponse(ctx context.Context, body AddFileJSONRequestBody, reqEditors ...RequestEditorFn) (*AddFileResponse, error) {
-	rsp, err := c.AddFile(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAddFileResponse(rsp)
-}
-
-// UpdateFileWithBodyWithResponse performs a PUT /file (the `UpdateFile` operationId) request,
-// with any type of body and a specified content type.
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-//
-// Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) UpdateFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateFileResponse, error) {
-	rsp, err := c.UpdateFileWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateFileResponse(rsp)
-}
-
-// UpdateFileWithResponse performs a PUT /file (the `UpdateFile` operationId) request.
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-func (c *ClientWithResponses) UpdateFileWithResponse(ctx context.Context, body UpdateFileJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateFileResponse, error) {
-	rsp, err := c.UpdateFile(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateFileResponse(rsp)
-}
-
 // IncrementDownloadsWithBodyWithResponse performs a POST /file/increment (the `IncrementDownloads` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -10177,7 +9718,7 @@ func (c *ClientWithResponses) UpdateFileOfMeetingWithResponse(ctx context.Contex
 // UploadFileContentWithBodyWithResponse performs a POST /file/meet/{meet_id}/{id}/upload (the `UploadFileContent` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
+// Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/uploads/<meet_id>/<id>/<name>`, stored and served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) UploadFileContentWithBodyWithResponse(ctx context.Context, meetId FileMeetId, id FileId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadFileContentResponse, error) {
@@ -10212,19 +9753,6 @@ func (c *ClientWithResponses) GetFileByNameAndMeetingWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseGetFileByNameAndMeetingResponse(rsp)
-}
-
-// RemoveFileWithResponse performs a DELETE /file/{id} (the `RemoveFile` operationId) request.
-//
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
-//
-// Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) RemoveFileWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*RemoveFileResponse, error) {
-	rsp, err := c.RemoveFile(ctx, id, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRemoveFileResponse(rsp)
 }
 
 // GetFileWithResponse performs a GET /file/{id} (the `GetFile` operationId) request.
@@ -11664,79 +11192,6 @@ func ParseGetFilesResponse(rsp *http.Response) (*GetFilesResponse, error) {
 	return response, nil
 }
 
-// ParseAddFileResponse parses an HTTP response from a AddFileWithResponse call
-func ParseAddFileResponse(rsp *http.Response) (*AddFileResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AddFileResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest StorageFile
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseUpdateFileResponse parses an HTTP response from a UpdateFileWithResponse call
-func ParseUpdateFileResponse(rsp *http.Response) (*UpdateFileResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &UpdateFileResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest StorageFile
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseIncrementDownloadsResponse parses an HTTP response from a IncrementDownloadsWithResponse call
 func ParseIncrementDownloadsResponse(rsp *http.Response) (*IncrementDownloadsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -12065,6 +11520,13 @@ func ParseUploadFileContentResponse(rsp *http.Response) (*UploadFileContentRespo
 		}
 		response.JSON500 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -12137,42 +11599,6 @@ func ParseGetFileByNameAndMeetingResponse(rsp *http.Response) (*GetFileByNameAnd
 			return nil, err
 		}
 		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseRemoveFileResponse parses an HTTP response from a RemoveFileWithResponse call
-func ParseRemoveFileResponse(rsp *http.Response) (*RemoveFileResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &RemoveFileResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error

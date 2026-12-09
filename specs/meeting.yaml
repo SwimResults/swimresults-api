@@ -715,68 +715,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-    post:
-      tags:
-        - file
-      operationId: addFile
-      x-permission: manager
-      description: Requires realm role `manager` or `admin` (any meeting), or the service key.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StorageFile'
-      security:
-        - bearerAuth: []
-        - serviceKey: []
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StorageFile'
-        "500":
-          description: Internal Server Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-    put:
-      tags:
-        - file
-      operationId: updateFile
-      x-permission: manager
-      description: Requires realm role `manager` or `admin` (any meeting), or the service key.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StorageFile'
-      security:
-        - bearerAuth: []
-        - serviceKey: []
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/StorageFile'
-        "404":
-          description: Not Found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        "500":
-          description: Internal Server Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
   /file/increment:
     post:
       tags:
@@ -1018,7 +956,7 @@ paths:
       x-permission: meeting
       description: >-
         Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the
-        record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at
+        record with `path` (`/uploads/<meet_id>/<id>/<name>`, stored and served by the DownloadPage at
         `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared.
         The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed
         types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf,
@@ -1086,6 +1024,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         "500":
           description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "502":
+          description: Bad Gateway (the DownloadPage, which stores the files, can't be reached or failed)
           content:
             application/json:
               schema:
@@ -1194,36 +1138,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StorageFile'
-        "400":
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        "404":
-          description: Not Found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-    delete:
-      tags:
-        - file
-      operationId: removeFile
-      x-permission: manager
-      description: Requires realm role `manager` or `admin` (any meeting), or the service key.
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/ObjectId'
-      security:
-        - bearerAuth: []
-        - serviceKey: []
-      responses:
-        "204":
-          description: No Content
         "400":
           description: Bad Request
           content:

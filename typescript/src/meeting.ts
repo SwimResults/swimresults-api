@@ -284,6 +284,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/file/meet/{meet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. All files of the meeting, also those not in the public file list (`in_file_list` false, `hidden`), sorted by `ordering`. For the organisers' file management in the ManagerApplication. */
+        get: operations["getFilesOfMeeting"];
+        put?: never;
+        /** @description Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Creates a file record of the meeting. `_id`, `meeting` (from the path; a different `meeting` in the body is rejected), `downloads`, `added_at` and `updated_at` are set by the service. `name` (1 to 120 characters) is required; it is a translation key in the apps (`MEETING_INFO`, `START_LIST`, `RESULTS_LIST`, …) or a name shown as written. `url` must be http(s); `path` is relative to the download server. To attach a file, upload it afterwards (`POST /file/meet/{meet_id}/{id}/upload`). */
+        post: operations["addFileToMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/file/meet/{meet_id}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Changes `name`, `path`, `url`, `extension`, `in_file_list`, `hidden`, `existing` and `ordering` (all of them: send the whole record). `meeting`, `downloads` and `added_at` stay as stored. If `path` moves away from a file uploaded for this record, the upload is deleted. */
+        put: operations["updateFileOfMeeting"];
+        post?: never;
+        /** @description Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Deletes the record and the file uploaded for it, if any. Files placed on the server otherwise (SFTP, imports) are kept. */
+        delete: operations["removeFileOfMeeting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/file/meet/{meet_id}/{id}/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires `admin`, or `manager` with `meet_id` in the token `events` claim, or the service key. Uploads the file for an existing record (multipart field `file`, at most 50 MB) and returns the record with `path` (`/<meet_id>/uploads/<id>/<name>`, served by the DownloadPage at `https://download.swimresults.de<path>`), `extension` from the file name, `existing` true and `url` cleared. The name is reduced to letters, digits, `.`, `_` and `-`. Replaces the record's previous upload. Allowed types: pdf, txt, csv, doc, docx, odt, rtf, xls, xlsx, ods, ppt, pptx, odp, dsv6, dsv7, dsv8, dsv8z, lef, lxf, zip, jpg, jpeg, png, webp, gif. */
+        post: operations["uploadFileContent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/file/meeting/list/{meeting}": {
         parameters: {
             query?: never;
@@ -979,6 +1032,8 @@ export interface components {
     };
     responses: never;
     parameters: {
+        FileMeetId: string;
+        FileId: components["schemas"]["ObjectId"];
         SettingsMeetId: string;
         /** @description Settings kind, e.g. `lineup-rules` or `display` (Manager app). */
         SettingsKind: string;
@@ -1017,6 +1072,8 @@ export type MeetingData = components['schemas']['MeetingData'];
 export type Sponsor = components['schemas']['Sponsor'];
 export type MeetingLayout = components['schemas']['MeetingLayout'];
 export type ColorSet = components['schemas']['ColorSet'];
+export type ParameterFileMeetId = components['parameters']['FileMeetId'];
+export type ParameterFileId = components['parameters']['FileId'];
 export type ParameterSettingsMeetId = components['parameters']['SettingsMeetId'];
 export type ParameterSettingsKind = components['parameters']['SettingsKind'];
 export type $defs = Record<string, never>;
@@ -1928,6 +1985,366 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFilesOfMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: components["parameters"]["FileMeetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageFile"][];
+                };
+            };
+            /** @description Bad Request (invalid `meet_id`, id or body) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized (no or invalid token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Forbidden (not an admin or a manager of this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addFileToMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: components["parameters"]["FileMeetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageFile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageFile"];
+                };
+            };
+            /** @description Bad Request (invalid `meet_id`, id or body) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized (no or invalid token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Forbidden (not an admin or a manager of this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateFileOfMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: components["parameters"]["FileMeetId"];
+                id: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageFile"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageFile"];
+                };
+            };
+            /** @description Bad Request (invalid `meet_id`, id or body) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized (no or invalid token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Forbidden (not an admin or a manager of this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Not Found (no file with this id in this meeting) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeFileOfMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: components["parameters"]["FileMeetId"];
+                id: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request (invalid `meet_id`, id or body) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized (no or invalid token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Forbidden (not an admin or a manager of this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Not Found (no file with this id in this meeting) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    uploadFileContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: components["parameters"]["FileMeetId"];
+                id: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageFile"];
+                };
+            };
+            /** @description Bad Request (invalid `meet_id`, id or body) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized (no or invalid token) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Forbidden (not an admin or a manager of this meeting) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthError"];
+                };
+            };
+            /** @description Not Found (no file with this id in this meeting) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Payload Too Large (more than 50 MB) */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unsupported Media Type (file type not allowed, or HTML content) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service Unavailable (uploads are not configured on this server) */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

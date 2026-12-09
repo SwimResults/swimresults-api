@@ -10,6 +10,10 @@ public import Foundation
 extension Components {
     /// Types generated from the `#/components/parameters` section of the OpenAPI document.
     public enum Parameters {
+        /// - Remark: Generated from `#/components/parameters/FileMeetId`.
+        public typealias FileMeetId = Swift.String
+        /// - Remark: Generated from `#/components/parameters/FileId`.
+        public typealias FileId = Components.Schemas.ObjectId
         /// - Remark: Generated from `#/components/parameters/SettingsMeetId`.
         public typealias SettingsMeetId = Swift.String
         /// Settings kind, e.g. `lineup-rules` or `display` (Manager app).

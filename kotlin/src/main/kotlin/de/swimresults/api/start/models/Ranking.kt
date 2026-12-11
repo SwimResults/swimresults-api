@@ -40,6 +40,7 @@ import com.google.gson.annotations.SerializedName
  * @param name
  * @param lenexId
  * @param dsvId
+ * @param ordering Position in the imported file, for display order.
  */
 
 
@@ -83,7 +84,11 @@ data class Ranking (
     val lenexId: kotlin.String? = null,
 
     @SerializedName("dsv_id")
-    val dsvId: kotlin.String? = null
+    val dsvId: kotlin.String? = null,
+
+    /* Position in the imported file, for display order. */
+    @SerializedName("ordering")
+    val ordering: kotlin.Int? = null
 
 ) {
 

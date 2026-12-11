@@ -434,16 +434,44 @@ extension Components {
                 case addedAt = "added_at"
             }
         }
+        /// The place of a start in one ranking (age group, open ranking, …) of its event.
+        ///
         /// - Remark: Generated from `#/components/schemas/Rank`.
         public struct Rank: Codable, Hashable, Sendable {
-            /// MongoDB ObjectID (hex)
+            /// MongoDB ObjectID (hex), unused
             ///
             /// - Remark: Generated from `#/components/schemas/Rank/_id`.
             public var _id: Swift.String
+            /// Place in the ranking; 0 = in this ranking without a place (disqualified, did not start, withdrawn).
+            ///
             /// - Remark: Generated from `#/components/schemas/Rank/rank`.
-            public var rank: Swift.Int?
+            public var rank: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/Rank/ranking_id`.
+            public var rankingId: Components.Schemas.ObjectId
+            /// Import only, never returned. Identifies the ranking when ranking_id is not set: by `_id`, or by `lenex_id`, `dsv_id` or `name` within the start's meeting and event.
+            ///
             /// - Remark: Generated from `#/components/schemas/Rank/ranking`.
-            public var ranking: Components.Schemas.Ranking
+            public struct RankingPayload: Codable, Hashable, Sendable {
+                /// - Remark: Generated from `#/components/schemas/Rank/ranking/value1`.
+                public var value1: Components.Schemas.Ranking
+                /// Creates a new `RankingPayload`.
+                ///
+                /// - Parameters:
+                ///   - value1:
+                public init(value1: Components.Schemas.Ranking) {
+                    self.value1 = value1
+                }
+                public init(from decoder: any Swift.Decoder) throws {
+                    self.value1 = try .init(from: decoder)
+                }
+                public func encode(to encoder: any Swift.Encoder) throws {
+                    try self.value1.encode(to: encoder)
+                }
+            }
+            /// Import only, never returned. Identifies the ranking when ranking_id is not set: by `_id`, or by `lenex_id`, `dsv_id` or `name` within the start's meeting and event.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Rank/ranking`.
+            public var ranking: Components.Schemas.Rank.RankingPayload?
             /// - Remark: Generated from `#/components/schemas/Rank/added_at`.
             public var addedAt: Foundation.Date
             /// - Remark: Generated from `#/components/schemas/Rank/updated_at`.
@@ -451,20 +479,23 @@ extension Components {
             /// Creates a new `Rank`.
             ///
             /// - Parameters:
-            ///   - _id: MongoDB ObjectID (hex)
-            ///   - rank:
-            ///   - ranking:
+            ///   - _id: MongoDB ObjectID (hex), unused
+            ///   - rank: Place in the ranking; 0 = in this ranking without a place (disqualified, did not start, withdrawn).
+            ///   - rankingId:
+            ///   - ranking: Import only, never returned. Identifies the ranking when ranking_id is not set: by `_id`, or by `lenex_id`, `dsv_id` or `name` within the start's meeting and event.
             ///   - addedAt:
             ///   - updatedAt:
             public init(
                 _id: Swift.String,
-                rank: Swift.Int? = nil,
-                ranking: Components.Schemas.Ranking,
+                rank: Swift.Int,
+                rankingId: Components.Schemas.ObjectId,
+                ranking: Components.Schemas.Rank.RankingPayload? = nil,
                 addedAt: Foundation.Date,
                 updatedAt: Foundation.Date
             ) {
                 self._id = _id
                 self.rank = rank
+                self.rankingId = rankingId
                 self.ranking = ranking
                 self.addedAt = addedAt
                 self.updatedAt = updatedAt
@@ -472,6 +503,7 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case _id
                 case rank
+                case rankingId = "ranking_id"
                 case ranking
                 case addedAt = "added_at"
                 case updatedAt = "updated_at"
@@ -503,6 +535,10 @@ extension Components {
             public var lenexId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/Ranking/dsv_id`.
             public var dsvId: Swift.String?
+            /// Position in the imported file, for display order.
+            ///
+            /// - Remark: Generated from `#/components/schemas/Ranking/ordering`.
+            public var ordering: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/Ranking/added_at`.
             public var addedAt: Foundation.Date
             /// - Remark: Generated from `#/components/schemas/Ranking/updated_at`.
@@ -521,6 +557,7 @@ extension Components {
             ///   - name:
             ///   - lenexId:
             ///   - dsvId:
+            ///   - ordering: Position in the imported file, for display order.
             ///   - addedAt:
             ///   - updatedAt:
             public init(
@@ -535,6 +572,7 @@ extension Components {
                 name: Swift.String? = nil,
                 lenexId: Swift.String? = nil,
                 dsvId: Swift.String? = nil,
+                ordering: Swift.Int? = nil,
                 addedAt: Foundation.Date,
                 updatedAt: Foundation.Date
             ) {
@@ -549,6 +587,7 @@ extension Components {
                 self.name = name
                 self.lenexId = lenexId
                 self.dsvId = dsvId
+                self.ordering = ordering
                 self.addedAt = addedAt
                 self.updatedAt = updatedAt
             }
@@ -564,6 +603,7 @@ extension Components {
                 case name
                 case lenexId = "lenex_id"
                 case dsvId = "dsv_id"
+                case ordering
                 case addedAt = "added_at"
                 case updatedAt = "updated_at"
             }
@@ -730,29 +770,6 @@ extension Components {
             public enum CodingKeys: String, CodingKey {
                 case time
                 case _type = "type"
-            }
-        }
-        /// - Remark: Generated from `#/components/schemas/ImportRankRequestDto`.
-        public struct ImportRankRequestDto: Codable, Hashable, Sendable {
-            /// - Remark: Generated from `#/components/schemas/ImportRankRequestDto/rank`.
-            public var rank: Components.Schemas.Rank
-            /// - Remark: Generated from `#/components/schemas/ImportRankRequestDto/start`.
-            public var start: Components.Schemas.Start
-            /// Creates a new `ImportRankRequestDto`.
-            ///
-            /// - Parameters:
-            ///   - rank:
-            ///   - start:
-            public init(
-                rank: Components.Schemas.Rank,
-                start: Components.Schemas.Start
-            ) {
-                self.rank = rank
-                self.start = start
-            }
-            public enum CodingKeys: String, CodingKey {
-                case rank
-                case start
             }
         }
         /// - Remark: Generated from `#/components/schemas/ImportRankingRequestDto`.
@@ -994,22 +1011,30 @@ extension Components {
         public struct EventStartResultRequestDto: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/EventStartResultRequestDto/age_group`.
             public var ageGroup: Components.Schemas.Ranking
+            /// true: the starts are those with a rank in this ranking, sorted by it, and `rank` is that place. false: the starts of the ranking's birth years (no imported ranks), places have to be computed from times.
+            ///
+            /// - Remark: Generated from `#/components/schemas/EventStartResultRequestDto/ranked`.
+            public var ranked: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/EventStartResultRequestDto/starts`.
             public var starts: [Components.Schemas.Start]?
             /// Creates a new `EventStartResultRequestDto`.
             ///
             /// - Parameters:
             ///   - ageGroup:
+            ///   - ranked: true: the starts are those with a rank in this ranking, sorted by it, and `rank` is that place. false: the starts of the ranking's birth years (no imported ranks), places have to be computed from times.
             ///   - starts:
             public init(
                 ageGroup: Components.Schemas.Ranking,
+                ranked: Swift.Bool,
                 starts: [Components.Schemas.Start]? = nil
             ) {
                 self.ageGroup = ageGroup
+                self.ranked = ranked
                 self.starts = starts
             }
             public enum CodingKeys: String, CodingKey {
                 case ageGroup = "age_group"
+                case ranked
                 case starts
             }
         }

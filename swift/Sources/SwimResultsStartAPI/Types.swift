@@ -142,11 +142,6 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /live/meet/{meet_id}/message`.
     /// - Remark: Generated from `#/paths//live/meet/{meet_id}/message/delete(clearLiveMessage)`.
     func clearLiveMessage(_ input: Operations.ClearLiveMessage.Input) async throws -> Operations.ClearLiveMessage.Output
-    /// Requires Keycloak realm role `admin` (or the service key).
-    ///
-    /// - Remark: HTTP `POST /rank/import`.
-    /// - Remark: Generated from `#/paths//rank/import/post(importRank)`.
-    func importRank(_ input: Operations.ImportRank.Input) async throws -> Operations.ImportRank.Output
     /// Public — no authentication required.
     ///
     /// - Remark: HTTP `GET /ranking`.
@@ -659,19 +654,6 @@ extension APIProtocol {
         try await clearLiveMessage(Operations.ClearLiveMessage.Input(
             path: path,
             headers: headers
-        ))
-    }
-    /// Requires Keycloak realm role `admin` (or the service key).
-    ///
-    /// - Remark: HTTP `POST /rank/import`.
-    /// - Remark: Generated from `#/paths//rank/import/post(importRank)`.
-    public func importRank(
-        headers: Operations.ImportRank.Input.Headers = .init(),
-        body: Operations.ImportRank.Input.Body
-    ) async throws -> Operations.ImportRank.Output {
-        try await importRank(Operations.ImportRank.Input(
-            headers: headers,
-            body: body
         ))
     }
     /// Public — no authentication required.

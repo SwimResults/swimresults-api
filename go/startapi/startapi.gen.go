@@ -149,7 +149,10 @@ type EventHeatInfoDto struct {
 // EventStartResultRequestDto defines model for EventStartResultRequestDto.
 type EventStartResultRequestDto struct {
 	AgeGroup Ranking `json:"age_group"`
-	Starts   []Start `json:"starts"`
+
+	// Ranked true: the starts are those with a rank in this ranking, sorted by it, and `rank` is that place. false: the starts of the ranking's birth years (no imported ranks), places have to be computed from times.
+	Ranked bool    `json:"ranked"`
+	Starts []Start `json:"starts"`
 }
 
 // Heat defines model for Heat.
@@ -210,12 +213,6 @@ type ImportDisqualificationRequestDto struct {
 // ImportHeatRequestDto defines model for ImportHeatRequestDto.
 type ImportHeatRequestDto struct {
 	Heat Heat `json:"heat"`
-}
-
-// ImportRankRequestDto defines model for ImportRankRequestDto.
-type ImportRankRequestDto struct {
-	Rank  Rank  `json:"rank"`
-	Start Start `json:"start"`
 }
 
 // ImportRankingRequestDto defines model for ImportRankingRequestDto.
@@ -365,14 +362,21 @@ type MeetingPart struct {
 // ObjectId MongoDB ObjectID (hex)
 type ObjectId = string
 
-// Rank defines model for Rank.
+// Rank The place of a start in one ranking (age group, open ranking, …) of its event.
 type Rank struct {
-	// Identifier MongoDB ObjectID (hex)
+	// Identifier MongoDB ObjectID (hex), unused
 	Identifier string    `json:"_id"`
 	AddedAt    time.Time `json:"added_at"`
-	Rank       int       `json:"rank,omitempty"`
-	Ranking    Ranking   `json:"ranking"`
-	UpdatedAt  time.Time `json:"updated_at"`
+
+	// Rank Place in the ranking; 0 = in this ranking without a place (disqualified, did not start, withdrawn).
+	Rank int `json:"rank"`
+
+	// Ranking Import only, never returned. Identifies the ranking when ranking_id is not set: by `_id`, or by `lenex_id`, `dsv_id` or `name` within the start's meeting and event.
+	Ranking Ranking `json:"ranking,omitempty"`
+
+	// RankingId MongoDB ObjectID (hex)
+	RankingId ObjectId  `json:"ranking_id"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Ranking defines model for Ranking.
@@ -390,7 +394,10 @@ type Ranking struct {
 	Meeting    string    `json:"meeting,omitempty"`
 	MinAge     string    `json:"min_age,omitempty"`
 	Name       string    `json:"name,omitempty"`
-	UpdatedAt  time.Time `json:"updated_at"`
+
+	// Ordering Position in the imported file, for display order.
+	Ordering  int       `json:"ordering,omitempty"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Registration defines model for Registration.
@@ -600,9 +607,6 @@ type RecordLiveDataJSONRequestBody = LiveDataRequest
 
 // SetLiveMessageJSONRequestBody defines body for SetLiveMessage for application/json ContentType.
 type SetLiveMessageJSONRequestBody = LiveMessageRequest
-
-// ImportRankJSONRequestBody defines body for ImportRank for application/json ContentType.
-type ImportRankJSONRequestBody = ImportRankRequestDto
 
 // AddRankingJSONRequestBody defines body for AddRanking for application/json ContentType.
 type AddRankingJSONRequestBody = Ranking
@@ -1587,18 +1591,6 @@ type ClientInterface interface {
 	// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
 	SetLiveMessage(ctx context.Context, meetId string, body SetLiveMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ImportRankWithBody performs a POST /rank/import (the `ImportRank` operationId) request,
-	// with any type of body and a specified content type.
-	//
-	// Requires Keycloak realm role `admin` (or the service key).
-	ImportRankWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ImportRank performs a POST /rank/import (the `ImportRank` operationId) request.
-	// Takes a body of the `application/json` content type.
-	//
-	// Requires Keycloak realm role `admin` (or the service key).
-	ImportRank(ctx context.Context, body ImportRankJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// GetRankings performs a GET /ranking (the `GetRankings` operationId) request.
 	//
 	// Public — no authentication required.
@@ -2383,38 +2375,6 @@ func (c *Client) SetLiveMessageWithBody(ctx context.Context, meetId string, cont
 // Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
 func (c *Client) SetLiveMessage(ctx context.Context, meetId string, body SetLiveMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetLiveMessageRequest(c.Server, meetId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ImportRankWithBody performs a POST /rank/import (the `ImportRank` operationId) request,
-// with any type of body and a specified content type.
-//
-// Requires Keycloak realm role `admin` (or the service key).
-func (c *Client) ImportRankWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewImportRankRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-// ImportRank performs a POST /rank/import (the `ImportRank` operationId) request.
-// Takes a body of the `application/json` content type.
-//
-// Requires Keycloak realm role `admin` (or the service key).
-func (c *Client) ImportRank(ctx context.Context, body ImportRankJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewImportRankRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4082,46 +4042,6 @@ func NewSetLiveMessageRequestWithBody(server string, meetId string, contentType 
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewImportRankRequest calls the generic ImportRank builder with application/json body
-func NewImportRankRequest(server string, body ImportRankJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewImportRankRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewImportRankRequestWithBody constructs an http.Request for the ImportRank method, with any body, and a specified content type
-func NewImportRankRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/rank/import")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -5799,20 +5719,6 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /live/meet/{meet_id}/message (the `SetLiveMessage` operationId).
 	SetLiveMessageWithResponse(ctx context.Context, meetId string, body SetLiveMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*SetLiveMessageResponse, error)
 
-	// ImportRankWithBodyWithResponse performs a POST /rank/import (the `ImportRank` operationId) request,
-	// with any type of body and a specified content type.
-	//
-	// Requires Keycloak realm role `admin` (or the service key).
-	//
-	// Returns a wrapper object for the known response body format(s).
-	ImportRankWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportRankResponse, error)
-
-	// ImportRankWithResponse performs a POST /rank/import (the `ImportRank` operationId) request.
-	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	//
-	// Requires Keycloak realm role `admin` (or the service key).
-	ImportRankWithResponse(ctx context.Context, body ImportRankJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportRankResponse, error)
-
 	// GetRankingsWithResponse performs a GET /ranking (the `GetRankings` operationId) request.
 	//
 	// Public — no authentication required.
@@ -7400,68 +7306,6 @@ func (r SetLiveMessageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetLiveMessageResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ImportRankResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *Rank
-	// JSON201 the response for an HTTP 201 `application/json` response
-	JSON201 *Rank
-	// JSON400 the response for an HTTP 400 `application/json` response
-	JSON400 *Error
-	// JSON500 the response for an HTTP 500 `application/json` response
-	JSON500 *Error
-}
-
-// GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ImportRankResponse) GetJSON200() *Rank {
-	return r.JSON200
-}
-
-// GetJSON201 returns the response for an HTTP 201 `application/json` response
-func (r ImportRankResponse) GetJSON201() *Rank {
-	return r.JSON201
-}
-
-// GetJSON400 returns the response for an HTTP 400 `application/json` response
-func (r ImportRankResponse) GetJSON400() *Error {
-	return r.JSON400
-}
-
-// GetJSON500 returns the response for an HTTP 500 `application/json` response
-func (r ImportRankResponse) GetJSON500() *Error {
-	return r.JSON500
-}
-
-// GetBody returns the raw response body bytes
-func (r ImportRankResponse) GetBody() []byte {
-	return r.Body
-}
-
-// Status returns HTTPResponse.Status
-func (r ImportRankResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ImportRankResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ImportRankResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -9749,32 +9593,6 @@ func (c *ClientWithResponses) SetLiveMessageWithResponse(ctx context.Context, me
 	return ParseSetLiveMessageResponse(rsp)
 }
 
-// ImportRankWithBodyWithResponse performs a POST /rank/import (the `ImportRank` operationId) request,
-// with any type of body and a specified content type.
-//
-// Requires Keycloak realm role `admin` (or the service key).
-//
-// Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) ImportRankWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportRankResponse, error) {
-	rsp, err := c.ImportRankWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseImportRankResponse(rsp)
-}
-
-// ImportRankWithResponse performs a POST /rank/import (the `ImportRank` operationId) request.
-// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-//
-// Requires Keycloak realm role `admin` (or the service key).
-func (c *ClientWithResponses) ImportRankWithResponse(ctx context.Context, body ImportRankJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportRankResponse, error) {
-	rsp, err := c.ImportRank(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseImportRankResponse(rsp)
-}
-
 // GetRankingsWithResponse performs a GET /ranking (the `GetRankings` operationId) request.
 //
 // Public — no authentication required.
@@ -11257,53 +11075,6 @@ func ParseSetLiveMessageResponse(rsp *http.Response) (*SetLiveMessageResponse, e
 			return nil, err
 		}
 		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
-		var dest Error
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON500 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseImportRankResponse parses an HTTP response from a ImportRankWithResponse call
-func ParseImportRankResponse(rsp *http.Response) (*ImportRankResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ImportRankResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Rank
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Rank
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest Error

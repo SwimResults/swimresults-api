@@ -28,22 +28,30 @@ import de.swimresults.api.start.models.Ranking
 import com.google.gson.annotations.SerializedName
 
 /**
- * @param id MongoDB ObjectID (hex)
- * @param ranking
+ * The place of a start in one ranking (age group, open ranking, …) of its event.
+ *
+ * @param id MongoDB ObjectID (hex), unused
+ * @param rank Place in the ranking; 0 = in this ranking without a place (disqualified, did not start, withdrawn).
+ * @param rankingId MongoDB ObjectID (hex)
  * @param addedAt
  * @param updatedAt
- * @param rank
+ * @param ranking Import only, never returned. Identifies the ranking when ranking_id is not set: by `_id`, or by `lenex_id`, `dsv_id` or `name` within the start's meeting and event.
  */
 
 
 data class Rank (
 
-    /* MongoDB ObjectID (hex) */
+    /* MongoDB ObjectID (hex), unused */
     @SerializedName("_id")
     val id: kotlin.String,
 
-    @SerializedName("ranking")
-    val ranking: Ranking,
+    /* Place in the ranking; 0 = in this ranking without a place (disqualified, did not start, withdrawn). */
+    @SerializedName("rank")
+    val rank: kotlin.Int,
+
+    /* MongoDB ObjectID (hex) */
+    @SerializedName("ranking_id")
+    val rankingId: kotlin.String,
 
     @SerializedName("added_at")
     val addedAt: java.time.OffsetDateTime,
@@ -51,8 +59,9 @@ data class Rank (
     @SerializedName("updated_at")
     val updatedAt: java.time.OffsetDateTime,
 
-    @SerializedName("rank")
-    val rank: kotlin.Int? = null
+    /* Import only, never returned. Identifies the ranking when ranking_id is not set: by `_id`, or by `lenex_id`, `dsv_id` or `name` within the start's meeting and event. */
+    @SerializedName("ranking")
+    val ranking: Ranking? = null
 
 ) {
 

@@ -917,47 +917,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /rank/import:
-    post:
-      tags:
-        - rank
-      operationId: importRank
-      x-permission: admin
-      description: Requires Keycloak realm role `admin` (or the service key).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ImportRankRequestDto'
-      security:
-        - bearerAuth: []
-        - serviceKey: []
-      responses:
-        "200":
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Rank'
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Rank'
-        "400":
-          description: Bad Request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        "500":
-          description: Internal Server Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
   /ranking:
     get:
       tags:
@@ -2490,16 +2449,24 @@ components:
         - added_at
     Rank:
       type: object
+      description: The place of a start in one ranking (age group, open ranking, …) of its event.
       properties:
         _id:
           type: string
           pattern: ^[0-9a-fA-F]{24}$
-          description: MongoDB ObjectID (hex)
+          description: MongoDB ObjectID (hex), unused
           x-go-name: Identifier
         rank:
           type: integer
+          description: Place in the ranking; 0 = in this ranking without a place (disqualified, did not start, withdrawn).
+        ranking_id:
+          $ref: '#/components/schemas/ObjectId'
         ranking:
-          $ref: '#/components/schemas/Ranking'
+          allOf:
+            - $ref: '#/components/schemas/Ranking'
+          description: >-
+            Import only, never returned. Identifies the ranking when ranking_id is not set: by `_id`, or by `lenex_id`,
+            `dsv_id` or `name` within the start's meeting and event.
         added_at:
           type: string
           format: date-time
@@ -2508,7 +2475,8 @@ components:
           format: date-time
       required:
         - _id
-        - ranking
+        - rank
+        - ranking_id
         - added_at
         - updated_at
     Ranking:
@@ -2542,6 +2510,9 @@ components:
           type: string
         dsv_id:
           type: string
+        ordering:
+          type: integer
+          description: Position in the imported file, for display order.
         added_at:
           type: string
           format: date-time
@@ -2622,16 +2593,6 @@ components:
           type: string
       required:
         - time
-    ImportRankRequestDto:
-      type: object
-      properties:
-        rank:
-          $ref: '#/components/schemas/Rank'
-        start:
-          $ref: '#/components/schemas/Start'
-      required:
-        - rank
-        - start
     ImportRankingRequestDto:
       type: object
       properties:
@@ -2745,6 +2706,11 @@ components:
       properties:
         age_group:
           $ref: '#/components/schemas/Ranking'
+        ranked:
+          type: boolean
+          description: >-
+            true: the starts are those with a rank in this ranking, sorted by it, and `rank` is that place.
+            false: the starts of the ranking's birth years (no imported ranks), places have to be computed from times.
         starts:
           type: array
           items:
@@ -2752,6 +2718,7 @@ components:
           nullable: true
       required:
         - age_group
+        - ranked
         - starts
     StartsByYearAndGenderStatsDto:
       type: object

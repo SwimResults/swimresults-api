@@ -361,23 +361,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/rank/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Requires Keycloak realm role `admin` (or the service key). */
-        post: operations["importRank"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/ranking": {
         parameters: {
             query?: never;
@@ -951,11 +934,15 @@ export interface components {
             /** Format: date-time */
             added_at: string;
         };
+        /** @description The place of a start in one ranking (age group, open ranking, …) of its event. */
         Rank: {
-            /** @description MongoDB ObjectID (hex) */
+            /** @description MongoDB ObjectID (hex), unused */
             _id: string;
-            rank?: number;
-            ranking: components["schemas"]["Ranking"];
+            /** @description Place in the ranking; 0 = in this ranking without a place (disqualified, did not start, withdrawn). */
+            rank: number;
+            ranking_id: components["schemas"]["ObjectId"];
+            /** @description Import only, never returned. Identifies the ranking when ranking_id is not set: by `_id`, or by `lenex_id`, `dsv_id` or `name` within the start's meeting and event. */
+            ranking?: components["schemas"]["Ranking"];
             /** Format: date-time */
             added_at: string;
             /** Format: date-time */
@@ -974,6 +961,8 @@ export interface components {
             name?: string;
             lenex_id?: string;
             dsv_id?: string;
+            /** @description Position in the imported file, for display order. */
+            ordering?: number;
             /** Format: date-time */
             added_at: string;
             /** Format: date-time */
@@ -1010,10 +999,6 @@ export interface components {
             /** Format: date-time */
             time: string;
             type?: string;
-        };
-        ImportRankRequestDto: {
-            rank: components["schemas"]["Rank"];
-            start: components["schemas"]["Start"];
         };
         ImportRankingRequestDto: {
             ranking: components["schemas"]["Ranking"];
@@ -1064,6 +1049,8 @@ export interface components {
         };
         EventStartResultRequestDto: {
             age_group: components["schemas"]["Ranking"];
+            /** @description true: the starts are those with a rank in this ranking, sorted by it, and `rank` is that place. false: the starts of the ranking's birth years (no imported ranks), places have to be computed from times. */
+            ranked: boolean;
             starts: components["schemas"]["Start"][] | null;
         };
         StartsByYearAndGenderStatsDto: {
@@ -1228,7 +1215,6 @@ export type CurrentNextHeatDto = components['schemas']['CurrentNextHeatDto'];
 export type ImportHeatRequestDto = components['schemas']['ImportHeatRequestDto'];
 export type HeatEstimationDateRequest = components['schemas']['HeatEstimationDateRequest'];
 export type HeatTimesRequestDto = components['schemas']['HeatTimesRequestDto'];
-export type ImportRankRequestDto = components['schemas']['ImportRankRequestDto'];
 export type ImportRankingRequestDto = components['schemas']['ImportRankingRequestDto'];
 export type Registration = components['schemas']['Registration'];
 export type Address = components['schemas']['Address'];
@@ -2242,57 +2228,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-        };
-    };
-    importRank: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ImportRankRequestDto"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Rank"];
-                };
-            };
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Rank"];
-                };
             };
             /** @description Bad Request */
             400: {

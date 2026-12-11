@@ -30,6 +30,7 @@ import com.google.gson.annotations.SerializedName
 
 /**
  * @param ageGroup
+ * @param ranked true: the starts are those with a rank in this ranking, sorted by it, and `rank` is that place. false: the starts of the ranking's birth years (no imported ranks), places have to be computed from times.
  * @param starts
  */
 
@@ -38,6 +39,10 @@ data class EventStartResultRequestDto (
 
     @SerializedName("age_group")
     val ageGroup: Ranking,
+
+    /* true: the starts are those with a rank in this ranking, sorted by it, and `rank` is that place. false: the starts of the ranking's birth years (no imported ranks), places have to be computed from times. */
+    @SerializedName("ranked")
+    val ranked: kotlin.Boolean,
 
     @SerializedName("starts")
     val starts: kotlin.collections.List<Start>?

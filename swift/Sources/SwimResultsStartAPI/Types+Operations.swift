@@ -7841,7 +7841,7 @@ public enum Operations {
             }
         }
     }
-    /// Public — no authentication required.
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
     ///
     /// - Remark: HTTP `GET /registration/meet/{meet_id}`.
     /// - Remark: Generated from `#/paths//registration/meet/{meet_id}/get(getRegistrationsByMeeting)`.
@@ -8077,7 +8077,7 @@ public enum Operations {
             }
         }
     }
-    /// Public — no authentication required.
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
     ///
     /// - Remark: HTTP `GET /registration/meet/{meet_id}/me`.
     /// - Remark: Generated from `#/paths//registration/meet/{meet_id}/me/get(getRegistrationsByMeetingForMe)`.
@@ -8329,7 +8329,7 @@ public enum Operations {
             }
         }
     }
-    /// Public — no authentication required.
+    /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `GET /registration/{id}`.
     /// - Remark: Generated from `#/paths//registration/{id}/get(getRegistration)`.

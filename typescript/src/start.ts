@@ -474,7 +474,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public — no authentication required. */
+        /** @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. */
         get: operations["getRegistrationsByMeeting"];
         put?: never;
         post?: never;
@@ -491,7 +491,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public — no authentication required. */
+        /** @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. */
         get: operations["getRegistrationsByMeetingForMe"];
         put?: never;
         post?: never;
@@ -508,7 +508,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public — no authentication required. */
+        /** @description Requires Keycloak realm role `admin` (or the service key). */
         get: operations["getRegistration"];
         put?: never;
         post?: never;

@@ -28,7 +28,7 @@ interface RegistrationApi {
     /**
      * GET registration/{id}
      * 
-     * Public — no authentication required.
+     * Requires Keycloak realm role &#x60;admin&#x60; (or the service key).
      * Responses:
      *  - 200: OK
      *  - 400: Bad Request
@@ -43,7 +43,7 @@ interface RegistrationApi {
     /**
      * GET registration/meet/{meet_id}
      * 
-     * Public — no authentication required.
+     * Requires &#x60;admin&#x60;, or &#x60;manager&#x60; with the meeting id in the token&#39;s &#x60;events&#x60; claim; or the service key. The meeting id is read from &#x60;meet_id&#x60;/&#x60;meetid&#x60;/&#x60;meeting&#x60; in path, query or JSON body.
      * Responses:
      *  - 200: OK
      *  - 400: Bad Request
@@ -58,7 +58,7 @@ interface RegistrationApi {
     /**
      * GET registration/meet/{meet_id}/me
      * 
-     * Public — no authentication required.
+     * Requires &#x60;admin&#x60;, or &#x60;manager&#x60; with the meeting id in the token&#39;s &#x60;events&#x60; claim; or the service key. The meeting id is read from &#x60;meet_id&#x60;/&#x60;meetid&#x60;/&#x60;meeting&#x60; in path, query or JSON body.
      * Responses:
      *  - 200: OK
      *  - 400: Bad Request

@@ -1256,16 +1256,17 @@ paths:
       tags:
         - registration
       operationId: getRegistrationsByMeeting
-      x-permission: public
-      x-permission-source: implicit
-      description: Public — no authentication required.
+      x-permission: meeting
+      description: Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
       parameters:
         - name: meet_id
           in: path
           required: true
           schema:
             type: string
-      security: []
+      security:
+        - bearerAuth: []
+        - serviceKey: []
       responses:
         "200":
           description: OK
@@ -1293,9 +1294,8 @@ paths:
       tags:
         - registration
       operationId: getRegistrationsByMeetingForMe
-      x-permission: public
-      x-permission-source: implicit
-      description: Public — no authentication required.
+      x-permission: meeting
+      description: Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
       parameters:
         - name: meet_id
           in: path
@@ -1307,7 +1307,9 @@ paths:
           schema:
             $ref: '#/components/schemas/ObjectId'
           x-go-type-skip-optional-pointer: false
-      security: []
+      security:
+        - bearerAuth: []
+        - serviceKey: []
       responses:
         "200":
           description: OK
@@ -1334,16 +1336,17 @@ paths:
       tags:
         - registration
       operationId: getRegistration
-      x-permission: public
-      x-permission-source: implicit
-      description: Public — no authentication required.
+      x-permission: admin
+      description: Requires Keycloak realm role `admin` (or the service key).
       parameters:
         - name: id
           in: path
           required: true
           schema:
             $ref: '#/components/schemas/ObjectId'
-      security: []
+      security:
+        - bearerAuth: []
+        - serviceKey: []
       responses:
         "200":
           description: OK

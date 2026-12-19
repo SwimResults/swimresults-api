@@ -1678,12 +1678,12 @@ type ClientInterface interface {
 
 	// GetRegistrationsByMeeting performs a GET /registration/meet/{meet_id} (the `GetRegistrationsByMeeting` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	GetRegistrationsByMeeting(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRegistrationsByMeetingForMe performs a GET /registration/meet/{meet_id}/me (the `GetRegistrationsByMeetingForMe` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	GetRegistrationsByMeetingForMe(ctx context.Context, meetId string, params *GetRegistrationsByMeetingForMeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RemoveRegistration performs a DELETE /registration/{id} (the `RemoveRegistration` operationId) request.
@@ -1693,7 +1693,7 @@ type ClientInterface interface {
 
 	// GetRegistration performs a GET /registration/{id} (the `GetRegistration` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires Keycloak realm role `admin` (or the service key).
 	GetRegistration(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ImportResultWithBody performs a POST /result/import (the `ImportResult` operationId) request,
@@ -2622,7 +2622,7 @@ func (c *Client) UpdateRegistration(ctx context.Context, body UpdateRegistration
 
 // GetRegistrationsByMeeting performs a GET /registration/meet/{meet_id} (the `GetRegistrationsByMeeting` operationId) request.
 //
-// Public — no authentication required.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 func (c *Client) GetRegistrationsByMeeting(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRegistrationsByMeetingRequest(c.Server, meetId)
 	if err != nil {
@@ -2637,7 +2637,7 @@ func (c *Client) GetRegistrationsByMeeting(ctx context.Context, meetId string, r
 
 // GetRegistrationsByMeetingForMe performs a GET /registration/meet/{meet_id}/me (the `GetRegistrationsByMeetingForMe` operationId) request.
 //
-// Public — no authentication required.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 func (c *Client) GetRegistrationsByMeetingForMe(ctx context.Context, meetId string, params *GetRegistrationsByMeetingForMeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRegistrationsByMeetingForMeRequest(c.Server, meetId, params)
 	if err != nil {
@@ -2667,7 +2667,7 @@ func (c *Client) RemoveRegistration(ctx context.Context, id ObjectId, reqEditors
 
 // GetRegistration performs a GET /registration/{id} (the `GetRegistration` operationId) request.
 //
-// Public — no authentication required.
+// Requires Keycloak realm role `admin` (or the service key).
 func (c *Client) GetRegistration(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRegistrationRequest(c.Server, id)
 	if err != nil {
@@ -5826,14 +5826,14 @@ type ClientWithResponsesInterface interface {
 
 	// GetRegistrationsByMeetingWithResponse performs a GET /registration/meet/{meet_id} (the `GetRegistrationsByMeeting` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetRegistrationsByMeetingWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetRegistrationsByMeetingResponse, error)
 
 	// GetRegistrationsByMeetingForMeWithResponse performs a GET /registration/meet/{meet_id}/me (the `GetRegistrationsByMeetingForMe` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetRegistrationsByMeetingForMeWithResponse(ctx context.Context, meetId string, params *GetRegistrationsByMeetingForMeParams, reqEditors ...RequestEditorFn) (*GetRegistrationsByMeetingForMeResponse, error)
@@ -5847,7 +5847,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetRegistrationWithResponse performs a GET /registration/{id} (the `GetRegistration` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires Keycloak realm role `admin` (or the service key).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetRegistrationWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*GetRegistrationResponse, error)
@@ -9790,7 +9790,7 @@ func (c *ClientWithResponses) UpdateRegistrationWithResponse(ctx context.Context
 
 // GetRegistrationsByMeetingWithResponse performs a GET /registration/meet/{meet_id} (the `GetRegistrationsByMeeting` operationId) request.
 //
-// Public — no authentication required.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetRegistrationsByMeetingWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetRegistrationsByMeetingResponse, error) {
@@ -9803,7 +9803,7 @@ func (c *ClientWithResponses) GetRegistrationsByMeetingWithResponse(ctx context.
 
 // GetRegistrationsByMeetingForMeWithResponse performs a GET /registration/meet/{meet_id}/me (the `GetRegistrationsByMeetingForMe` operationId) request.
 //
-// Public — no authentication required.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetRegistrationsByMeetingForMeWithResponse(ctx context.Context, meetId string, params *GetRegistrationsByMeetingForMeParams, reqEditors ...RequestEditorFn) (*GetRegistrationsByMeetingForMeResponse, error) {
@@ -9829,7 +9829,7 @@ func (c *ClientWithResponses) RemoveRegistrationWithResponse(ctx context.Context
 
 // GetRegistrationWithResponse performs a GET /registration/{id} (the `GetRegistration` operationId) request.
 //
-// Public — no authentication required.
+// Requires Keycloak realm role `admin` (or the service key).
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetRegistrationWithResponse(ctx context.Context, id ObjectId, reqEditors ...RequestEditorFn) (*GetRegistrationResponse, error) {

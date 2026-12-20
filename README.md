@@ -150,7 +150,7 @@ make lint       # OpenAPI validation
 
 Generated code is committed:
 - **CI** regenerates it and fails if the committed code is stale, then builds and tests every package. The
-  Swift job also builds for iOS.
+  Swift job also builds for iOS; it is left out of the daily run, so a daily run doesn't count for a release.
 - **Live check:** `go/contract_live_test.go` decodes real responses strictly into the generated types:
   `SR_CONTRACT_LIVE=https://api-dev.swimresults.de go test ./go/ -run Live -v`.
 

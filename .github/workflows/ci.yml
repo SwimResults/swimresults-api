@@ -79,6 +79,8 @@ jobs:
       - run: cd typescript && npm run build && npm test && npm pack --dry-run
 
   swift:
+    # Not in the daily run: it depends only on this repo, and GitHub often has no macOS runner free then.
+    if: github.event_name != 'schedule'
     runs-on: macos-26 # Xcode 26 / Swift 6.2 (swift-openapi-generator 1.14 needs tools 6.2)
     steps:
       - uses: actions/checkout@v4
@@ -101,6 +103,10 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: gradle
+      - uses: actions/cache@v4 # Maven Central sometimes refuses the download
+        with:
+          path: .cache
+          key: openapi-generator-${{ hashFiles('Makefile') }}
       - run: make generate-kotlin
       - run: git diff --exit-code -- kotlin/src/main || (echo "::error::kotlin/src is stale — run 'make generate-kotlin' and commit" && exit 1)
       - run: cd kotlin && ./gradlew build --no-daemon

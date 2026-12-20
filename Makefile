@@ -6,6 +6,7 @@ SERVICES   := meeting athlete start user import
 REDOCLY    := npx -y @redocly/cli@1.34.5
 
 OPENAPI_GENERATOR_VERSION := 7.27.0
+OPENAPI_GENERATOR_SHA256  := db9c4b738727698748746144394cb7ee96512fe50166555baaeeca9311ee1dba
 OPENAPI_GENERATOR_JAR     := .cache/openapi-generator-cli-$(OPENAPI_GENERATOR_VERSION).jar
 OPENAPI_GENERATOR_URL     := https://repo1.maven.org/maven2/org/openapitools/openapi-generator-cli/$(OPENAPI_GENERATOR_VERSION)/openapi-generator-cli-$(OPENAPI_GENERATOR_VERSION).jar
 SWIFT_GENERATOR           := swift/tools/.build/release/swift-openapi-generator
@@ -52,8 +53,9 @@ generate-swift: $(SWIFT_GENERATOR)
 	done
 
 $(OPENAPI_GENERATOR_JAR):
-	@mkdir -p .cache && curl -sfL -o $@ $(OPENAPI_GENERATOR_URL) && \
-		echo "$$(curl -sfL $(OPENAPI_GENERATOR_URL).sha1)  $@" | shasum -a 1 -c -
+	@mkdir -p .cache && \
+		curl -sSfL --retry 6 --retry-all-errors --connect-timeout 20 -o $@.tmp $(OPENAPI_GENERATOR_URL) && \
+		echo "$(OPENAPI_GENERATOR_SHA256)  $@.tmp" | shasum -a 256 -c - && mv $@.tmp $@
 
 generate-kotlin: $(OPENAPI_GENERATOR_JAR)
 	kotlin/generate.sh $(OPENAPI_GENERATOR_JAR)

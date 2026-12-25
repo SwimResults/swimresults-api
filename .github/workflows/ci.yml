@@ -20,8 +20,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: make lint
@@ -34,15 +34,15 @@ jobs:
       matrix:
         service: [meeting, athlete, start, user, import]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: swimresults-api
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: SwimResults/${{ matrix.service }}-service
           ref: ${{ inputs.service_ref || 'master' }}
           path: server/${{ matrix.service }}-service
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: swimresults-api/tools/go.mod
           cache-dependency-path: |
@@ -56,8 +56,8 @@ jobs:
   go:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: tools/go.mod
           cache-dependency-path: tools/go.sum
@@ -68,8 +68,8 @@ jobs:
   typescript:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -83,8 +83,8 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: macos-26 # Xcode 26 / Swift 6.2 (swift-openapi-generator 1.14 needs tools 6.2)
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
         with:
           path: swift/tools/.build
           key: swift-tools-${{ runner.os }}-${{ hashFiles('swift/tools/Package.swift') }}
@@ -97,13 +97,13 @@ jobs:
   kotlin:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
-      - uses: actions/cache@v4 # Maven Central sometimes refuses the download
+      - uses: actions/cache@v6 # Maven Central sometimes refuses the download
         with:
           path: .cache
           key: openapi-generator-${{ hashFiles('Makefile') }}

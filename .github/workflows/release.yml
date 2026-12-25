@@ -31,7 +31,7 @@ jobs:
           tag="${{ inputs.tag || github.ref_name }}"
           git ls-remote --exit-code --tags "https://github.com/${{ github.repository }}" "refs/tags/$tag" >/dev/null \
             || { echo "::error::tag $tag does not exist. Create it first: git tag -a $tag -m $tag && git push origin $tag"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
       - id: v
@@ -50,7 +50,7 @@ jobs:
           ok=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=$sha&status=success&per_page=100" \
             --jq '[.workflow_runs[] | select(.event != "schedule")] | length')
           [ "$ok" -gt 0 ] || { echo "::error::no successful CI run (ci.yml) for $sha. Wait for CI to pass before tagging."; exit 1; }
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: tools/go.mod
       - name: Generated Go code matches specs
@@ -65,10 +65,10 @@ jobs:
       contents: read
       id-token: write # npm trusted publishing (OIDC) + provenance
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
@@ -89,10 +89,10 @@ jobs:
     runs-on: ubuntu-latest
     environment: release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
@@ -117,7 +117,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}

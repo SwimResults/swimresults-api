@@ -11,7 +11,7 @@ interface StreamApi {
     /**
      * GET stream/{sessionId}
      * 
-     * Public — no authentication required.
+     * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; (any meeting), or the service key.
      * Responses:
      *  - 200: OK
      *

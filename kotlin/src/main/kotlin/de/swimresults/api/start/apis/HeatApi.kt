@@ -127,7 +127,7 @@ interface HeatApi {
     /**
      * GET heat
      * 
-     * Public — no authentication required.
+     * Requires Keycloak realm role &#x60;admin&#x60; (or the service key).
      * Responses:
      *  - 200: OK
      *  - 500: Internal Server Error
@@ -277,10 +277,11 @@ interface HeatApi {
     /**
      * POST heat/{id}/time
      * 
-     * Requires &#x60;admin&#x60;, or &#x60;manager&#x60; with the meeting id in the token&#39;s &#x60;events&#x60; claim; or the service key. The meeting id is read from &#x60;meet_id&#x60;/&#x60;meetid&#x60;/&#x60;meeting&#x60; in path, query or JSON body.
+     * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; (any meeting), or the service key. The meeting of the heat must be one of the manager&#39;s meetings.
      * Responses:
      *  - 200: OK
      *  - 400: Bad Request
+     *  - 403: The heat belongs to a meeting without access
      *  - 404: Not Found
      *  - 500: Internal Server Error
      *

@@ -35,6 +35,7 @@ import com.google.gson.annotations.SerializedName
  * @param meter
  * @param time
  * @param finished
+ * @param age Milliseconds since it happened, if the request is sent later
  */
 
 
@@ -62,7 +63,11 @@ data class AlgeActionRequest (
     val time: kotlin.Int? = null,
 
     @SerializedName("finished")
-    val finished: kotlin.String? = null
+    val finished: kotlin.String? = null,
+
+    /* Milliseconds since it happened, if the request is sent later */
+    @SerializedName("age")
+    val age: kotlin.Long? = null
 
 ) {
 

@@ -13,6 +13,9 @@ import de.swimresults.api.start.models.HeatLineupRequest
 import de.swimresults.api.start.models.ImportStartRequestDto
 import de.swimresults.api.start.models.LivestreamDto
 import de.swimresults.api.start.models.LivestreamHeatStateDto
+import de.swimresults.api.start.models.MoveResultRequest
+import de.swimresults.api.start.models.ResultCorrectionResponse
+import de.swimresults.api.start.models.SetResultRequest
 import de.swimresults.api.start.models.Start
 import de.swimresults.api.start.models.StartsByYearAndGenderStatsDto
 
@@ -143,7 +146,7 @@ interface StartApi {
     /**
      * GET start
      * 
-     * Public — no authentication required.
+     * Requires Keycloak realm role &#x60;admin&#x60; (or the service key).
      * Responses:
      *  - 200: OK
      *  - 500: Internal Server Error
@@ -293,6 +296,25 @@ interface StartApi {
     suspend fun importStart(@Body importStartRequestDto: ImportStartRequestDto): Response<Start>
 
     /**
+     * POST start/meet/{meet_id}/start/{start_id}/result/move
+     * Give the result of a start to another start of the same event
+     * Requires &#x60;admin&#x60;, or &#x60;manager&#x60; with the meeting id in the token&#39;s &#x60;events&#x60; claim; or the service key. The meeting id is read from &#x60;meet_id&#x60;/&#x60;meetid&#x60;/&#x60;meeting&#x60; in path, query or JSON body.  Moves final time, laps and reaction time; registration times stay. With &#x60;swap&#x60; both results are exchanged. Places are recalculated if the stored places followed the times before (see &#x60;places&#x60;). The points of the corrected starts are removed; disqualifications stay.
+     * Responses:
+     *  - 200: OK
+     *  - 400: Invalid id, the same start twice, or no result to move
+     *  - 404: Start not found in this meeting (or event)
+     *  - 409: The other start has a result and `swap` is not set, or a start was changed in the meantime; nothing was changed
+     *  - 500: Internal Server Error
+     *
+     * @param meetId 
+     * @param startId 
+     * @param moveResultRequest 
+     * @return [ResultCorrectionResponse]
+     */
+    @POST("start/meet/{meet_id}/start/{start_id}/result/move")
+    suspend fun moveStartResult(@Path("meet_id") meetId: kotlin.String, @Path("start_id") startId: kotlin.String, @Body moveResultRequest: MoveResultRequest): Response<ResultCorrectionResponse>
+
+    /**
      * DELETE start/{id}
      * 
      * Requires Keycloak realm role &#x60;admin&#x60; (or the service key).
@@ -306,6 +328,24 @@ interface StartApi {
      */
     @DELETE("start/{id}")
     suspend fun removeStart(@Path("id") id: kotlin.String): Response<Unit>
+
+    /**
+     * DELETE start/meet/{meet_id}/start/{start_id}/result
+     * Remove the final time of a start
+     * Requires &#x60;admin&#x60;, or &#x60;manager&#x60; with the meeting id in the token&#39;s &#x60;events&#x60; claim; or the service key. The meeting id is read from &#x60;meet_id&#x60;/&#x60;meetid&#x60;/&#x60;meeting&#x60; in path, query or JSON body.  Laps and reaction time stay. Places are recalculated if the stored places followed the times before (see &#x60;places&#x60;). The points of the corrected starts are removed; disqualifications stay.
+     * Responses:
+     *  - 200: OK
+     *  - 400: Invalid id
+     *  - 404: Start not found in this meeting (or event)
+     *  - 409: The start was changed in the meantime; nothing was changed
+     *  - 500: Internal Server Error
+     *
+     * @param meetId 
+     * @param startId 
+     * @return [ResultCorrectionResponse]
+     */
+    @DELETE("start/meet/{meet_id}/start/{start_id}/result")
+    suspend fun removeStartResult(@Path("meet_id") meetId: kotlin.String, @Path("start_id") startId: kotlin.String): Response<ResultCorrectionResponse>
 
     /**
      * PUT start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup
@@ -325,6 +365,25 @@ interface StartApi {
      */
     @PUT("start/meet/{meet_id}/event/{event_id}/heat/{heat_id}/lineup")
     suspend fun setHeatLineup(@Path("meet_id") meetId: kotlin.String, @Path("event_id") eventId: kotlin.Int, @Path("heat_id") heatId: kotlin.Int, @Body heatLineupRequest: HeatLineupRequest): Response<kotlin.collections.List<Start>>
+
+    /**
+     * PUT start/meet/{meet_id}/start/{start_id}/result
+     * Correct the final time of a start
+     * Requires &#x60;admin&#x60;, or &#x60;manager&#x60; with the meeting id in the token&#39;s &#x60;events&#x60; claim; or the service key. The meeting id is read from &#x60;meet_id&#x60;/&#x60;meetid&#x60;/&#x60;meeting&#x60; in path, query or JSON body.  Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live time replaces the correction. Places are recalculated if the stored places followed the times before (see &#x60;places&#x60;). The points of the corrected starts are removed; disqualifications stay.
+     * Responses:
+     *  - 200: OK
+     *  - 400: Invalid id or time (must be above 0 and below 24 hours)
+     *  - 404: Start not found in this meeting (or event)
+     *  - 409: The start was changed in the meantime; nothing was changed
+     *  - 500: Internal Server Error
+     *
+     * @param meetId 
+     * @param startId 
+     * @param setResultRequest 
+     * @return [ResultCorrectionResponse]
+     */
+    @PUT("start/meet/{meet_id}/start/{start_id}/result")
+    suspend fun setStartResult(@Path("meet_id") meetId: kotlin.String, @Path("start_id") startId: kotlin.String, @Body setResultRequest: SetResultRequest): Response<ResultCorrectionResponse>
 
     /**
      * PUT start

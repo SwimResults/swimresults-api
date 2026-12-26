@@ -89,6 +89,11 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /file`.
     /// - Remark: Generated from `#/paths//file/post(importFile)`.
     func importFile(_ input: Operations.ImportFile.Input) async throws -> Operations.ImportFile.Output
+    /// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+    ///
+    /// - Remark: HTTP `POST /file/preview`.
+    /// - Remark: Generated from `#/paths//file/preview/post(previewFile)`.
+    func previewFile(_ input: Operations.PreviewFile.Input) async throws -> Operations.PreviewFile.Output
     /// Requires realm role `manager` or `admin` (any meeting), or the service key.
     ///
     /// - Remark: HTTP `POST /pdf_to_text`.
@@ -119,7 +124,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /settings/{id}`.
     /// - Remark: Generated from `#/paths//settings/{id}/delete(removeImportSetting)`.
     func removeImportSetting(_ input: Operations.RemoveImportSetting.Input) async throws -> Operations.RemoveImportSetting.Output
-    /// Public — no authentication required.
+    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
     ///
     /// - Remark: HTTP `GET /stream/{sessionId}`.
     /// - Remark: Generated from `#/paths//stream/{sessionId}/get(streamProgress)`.
@@ -330,6 +335,19 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+    ///
+    /// - Remark: HTTP `POST /file/preview`.
+    /// - Remark: Generated from `#/paths//file/preview/post(previewFile)`.
+    public func previewFile(
+        headers: Operations.PreviewFile.Input.Headers = .init(),
+        body: Operations.PreviewFile.Input.Body
+    ) async throws -> Operations.PreviewFile.Output {
+        try await previewFile(Operations.PreviewFile.Input(
+            headers: headers,
+            body: body
+        ))
+    }
     /// Requires realm role `manager` or `admin` (any meeting), or the service key.
     ///
     /// - Remark: HTTP `POST /pdf_to_text`.
@@ -402,7 +420,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Public — no authentication required.
+    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
     ///
     /// - Remark: HTTP `GET /stream/{sessionId}`.
     /// - Remark: Generated from `#/paths//stream/{sessionId}/get(streamProgress)`.

@@ -84,7 +84,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /event/meet/{meet_id}/event/{event_id}`.
     /// - Remark: Generated from `#/paths//event/meet/{meet_id}/event/{event_id}/get(getEventByMeetingAndNumber)`.
     func getEventByMeetingAndNumber(_ input: Operations.GetEventByMeetingAndNumber.Input) async throws -> Operations.GetEventByMeetingAndNumber.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
     ///
     /// - Remark: HTTP `POST /event/meet/{meet_id}/event/{event_id}/certification`.
     /// - Remark: Generated from `#/paths//event/meet/{meet_id}/event/{event_id}/certification/post(updateEventCertification)`.
@@ -169,7 +169,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `PUT /incident`.
     /// - Remark: Generated from `#/paths//incident/put(updateIncident)`.
     func updateIncident(_ input: Operations.UpdateIncident.Input) async throws -> Operations.UpdateIncident.Output
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
     ///
     /// - Remark: HTTP `POST /incident/meet/{meet_id}/change_date`.
     /// - Remark: Generated from `#/paths//incident/meet/{meet_id}/change_date/post(updateIncidentDatesByMeeting)`.
@@ -520,7 +520,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
     ///
     /// - Remark: HTTP `POST /event/meet/{meet_id}/event/{event_id}/certification`.
     /// - Remark: Generated from `#/paths//event/meet/{meet_id}/event/{event_id}/certification/post(updateEventCertification)`.
@@ -743,7 +743,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Requires realm role `manager` or `admin` (any meeting), or the service key.
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
     ///
     /// - Remark: HTTP `POST /incident/meet/{meet_id}/change_date`.
     /// - Remark: Generated from `#/paths//incident/meet/{meet_id}/change_date/post(updateIncidentDatesByMeeting)`.

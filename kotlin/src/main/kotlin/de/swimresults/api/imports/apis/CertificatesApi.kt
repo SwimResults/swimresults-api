@@ -16,6 +16,9 @@ interface CertificatesApi {
      * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; (any meeting), or the service key.
      * Responses:
      *  - 200: OK
+     *  - 400: Bad Request
+     *  - 403: No access to this meeting
+     *  - 409: An import is running for this meeting
      *  - 500: Internal Server Error
      *
      * @param importCertificatesRequestDto 

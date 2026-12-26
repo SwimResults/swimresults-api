@@ -420,6 +420,10 @@ extension Components {
             public var meeting: Swift.Bool
             /// - Remark: Generated from `#/components/schemas/NotificationSettings/schedule`.
             public var schedule: Swift.Bool
+            /// New final times, of the own athlete and of favourites as far as `athlete` and `favourites` are on. Missing = off.
+            ///
+            /// - Remark: Generated from `#/components/schemas/NotificationSettings/results`.
+            public var results: Swift.Bool?
             /// Creates a new `NotificationSettings`.
             ///
             /// - Parameters:
@@ -427,22 +431,26 @@ extension Components {
             ///   - favourites:
             ///   - meeting:
             ///   - schedule:
+            ///   - results: New final times, of the own athlete and of favourites as far as `athlete` and `favourites` are on. Missing = off.
             public init(
                 athlete: Swift.Bool,
                 favourites: Swift.Bool,
                 meeting: Swift.Bool,
-                schedule: Swift.Bool
+                schedule: Swift.Bool,
+                results: Swift.Bool? = nil
             ) {
                 self.athlete = athlete
                 self.favourites = favourites
                 self.meeting = meeting
                 self.schedule = schedule
+                self.results = results
             }
             public enum CodingKeys: String, CodingKey {
                 case athlete
                 case favourites
                 case meeting
                 case schedule
+                case results
             }
         }
         /// - Remark: Generated from `#/components/schemas/Device`.

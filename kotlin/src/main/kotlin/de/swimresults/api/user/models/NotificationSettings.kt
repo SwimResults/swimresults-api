@@ -31,6 +31,7 @@ import com.google.gson.annotations.SerializedName
  * @param favourites
  * @param meeting
  * @param schedule
+ * @param results New final times, of the own athlete and of favourites as far as `athlete` and `favourites` are on. Missing = off.
  */
 
 
@@ -46,7 +47,11 @@ data class NotificationSettings (
     val meeting: kotlin.Boolean,
 
     @SerializedName("schedule")
-    val schedule: kotlin.Boolean
+    val schedule: kotlin.Boolean,
+
+    /* New final times, of the own athlete and of favourites as far as `athlete` and `favourites` are on. Missing = off. */
+    @SerializedName("results")
+    val results: kotlin.Boolean? = null
 
 ) {
 

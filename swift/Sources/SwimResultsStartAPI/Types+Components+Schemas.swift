@@ -254,6 +254,83 @@ extension Components {
                 case updatedAt = "updated_at"
             }
         }
+        /// - Remark: Generated from `#/components/schemas/SetResultRequest`.
+        public struct SetResultRequest: Codable, Hashable, Sendable {
+            /// Final time in nanoseconds.
+            ///
+            /// - Remark: Generated from `#/components/schemas/SetResultRequest/time`.
+            public var time: Swift.Int64
+            /// Creates a new `SetResultRequest`.
+            ///
+            /// - Parameters:
+            ///   - time: Final time in nanoseconds.
+            public init(time: Swift.Int64) {
+                self.time = time
+            }
+            public enum CodingKeys: String, CodingKey {
+                case time
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/MoveResultRequest`.
+        public struct MoveResultRequest: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/MoveResultRequest/to`.
+            public var to: Components.Schemas.ObjectId
+            /// Allows that the other start has a result too; both are exchanged then.
+            ///
+            /// - Remark: Generated from `#/components/schemas/MoveResultRequest/swap`.
+            public var swap: Swift.Bool?
+            /// Creates a new `MoveResultRequest`.
+            ///
+            /// - Parameters:
+            ///   - to:
+            ///   - swap: Allows that the other start has a result too; both are exchanged then.
+            public init(
+                to: Components.Schemas.ObjectId,
+                swap: Swift.Bool? = nil
+            ) {
+                self.to = to
+                self.swap = swap
+            }
+            public enum CodingKeys: String, CodingKey {
+                case to
+                case swap
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/ResultCorrectionResponse`.
+        public struct ResultCorrectionResponse: Codable, Hashable, Sendable {
+            /// The corrected starts (after a move the source, then the target).
+            ///
+            /// - Remark: Generated from `#/components/schemas/ResultCorrectionResponse/starts`.
+            public var starts: [Components.Schemas.Start]
+            /// none: the start has no places. recalculated: the places match the times again. kept: some places were not recalculated and may be wrong, because they did not follow the times before.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ResultCorrectionResponse/places`.
+            @frozen public enum PlacesPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case none = "none"
+                case recalculated = "recalculated"
+                case kept = "kept"
+            }
+            /// none: the start has no places. recalculated: the places match the times again. kept: some places were not recalculated and may be wrong, because they did not follow the times before.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ResultCorrectionResponse/places`.
+            public var places: Components.Schemas.ResultCorrectionResponse.PlacesPayload
+            /// Creates a new `ResultCorrectionResponse`.
+            ///
+            /// - Parameters:
+            ///   - starts: The corrected starts (after a move the source, then the target).
+            ///   - places: none: the start has no places. recalculated: the places match the times again. kept: some places were not recalculated and may be wrong, because they did not follow the times before.
+            public init(
+                starts: [Components.Schemas.Start],
+                places: Components.Schemas.ResultCorrectionResponse.PlacesPayload
+            ) {
+                self.starts = starts
+                self.places = places
+            }
+            public enum CodingKeys: String, CodingKey {
+                case starts
+                case places
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/HeatLineupRequest`.
         public struct HeatLineupRequest: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/HeatLineupRequest/starts`.
@@ -753,13 +830,15 @@ extension Components {
         public struct HeatTimesRequestDto: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/HeatTimesRequestDto/time`.
             public var time: Foundation.Date
+            /// `start_estimation`, `start_delay_estimation`, `start_at` or `finished_at`; anything else is answered with 400.
+            ///
             /// - Remark: Generated from `#/components/schemas/HeatTimesRequestDto/type`.
             public var _type: Swift.String?
             /// Creates a new `HeatTimesRequestDto`.
             ///
             /// - Parameters:
             ///   - time:
-            ///   - _type:
+            ///   - _type: `start_estimation`, `start_delay_estimation`, `start_at` or `finished_at`; anything else is answered with 400.
             public init(
                 time: Foundation.Date,
                 _type: Swift.String? = nil

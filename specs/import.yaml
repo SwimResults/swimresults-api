@@ -2150,6 +2150,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /file/preview:
+    post:
+      tags:
+        - file
+      operationId: previewFile
+      x-permission: manager
+      description: >-
+        What importing the file would change; nothing is written. Takes the same request as `POST /file`.
+        Requires realm role `manager` or `admin` (any meeting), or the service key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportFileRequest'
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportPreview'
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: An import is running for this meeting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "422":
+          description: The file or the settings for it can't be used
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "503":
+          description: The current data of the meeting could not be read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /pdf_to_text:
     post:
       tags:
@@ -2365,6 +2414,89 @@ components:
       name: X-Swimresults-Service
       description: Shared service-to-service key; bypasses permission checks. Internal use only.
   schemas:
+    ImportPreview:
+      type: object
+      description: What an import would change.
+      required: [events, new_teams, new_athletes, failed, problems, unreadable, unreadable_rows]
+      properties:
+        events:
+          type: array
+          description: The events of the file, by number.
+          items: {$ref: '#/components/schemas/PreviewEvent'}
+        new_teams:
+          type: array
+          description: Clubs that take part in the meeting for the first time.
+          items: {type: string}
+        new_athletes:
+          type: array
+          description: Swimmers that take part in the meeting for the first time.
+          items: {type: string}
+        failed: {type: integer, description: Rows that could not be imported.}
+        problems:
+          type: array
+          description: The first rows that could not be imported.
+          items: {type: string}
+        unreadable: {type: integer, description: Rows of a PDF that could not be read.}
+        unreadable_rows:
+          type: array
+          description: The first rows that could not be read.
+          items: {type: string}
+    PreviewEvent:
+      type: object
+      required: [number, new, new_rankings, new_heats, heats, starts, unchanged, not_in_file, other_persons]
+      properties:
+        number: {type: integer}
+        new: {type: boolean}
+        new_rankings:
+          type: array
+          items: {type: string}
+        new_heats: {type: integer}
+        heats:
+          type: array
+          description: Heats with another start time.
+          items: {$ref: '#/components/schemas/PreviewHeat'}
+        starts:
+          type: array
+          description: New and changed starts.
+          items: {$ref: '#/components/schemas/PreviewStart'}
+        unchanged: {type: integer}
+        not_in_file:
+          type: array
+          description: Starts of the meeting that aren't in the file. An import never removes them.
+          items: {$ref: '#/components/schemas/PreviewStart'}
+        other_persons: {type: integer, description: Changed starts that would belong to somebody else.}
+    PreviewHeat:
+      type: object
+      required: [number, old, new]
+      properties:
+        number: {type: integer}
+        old: {type: string, description: RFC 3339 or empty.}
+        new: {type: string, description: RFC 3339 or empty.}
+    PreviewStart:
+      type: object
+      description: The start as it is now, or as it would be if it's new.
+      required: [heat, lane, name, year, team, new, other_person, changes]
+      properties:
+        heat: {type: integer}
+        lane: {type: integer}
+        name: {type: string}
+        year: {type: integer}
+        team: {type: string}
+        new: {type: boolean}
+        other_person: {type: boolean}
+        changes:
+          type: array
+          items: {$ref: '#/components/schemas/PreviewChange'}
+    PreviewChange:
+      type: object
+      required: [field, old, new]
+      properties:
+        field:
+          type: string
+          enum: [name, year, team, heat, lane, style, registration, time, time_confirmed, lap, place, points, disqualification]
+        detail: {type: string, description: Meters of a lap or name of the ranking.}
+        old: {type: string}
+        new: {type: string}
     Error:
       type: object
       properties:

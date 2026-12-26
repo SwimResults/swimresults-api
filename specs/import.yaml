@@ -53,6 +53,12 @@ paths:
             text/plain:
               schema:
                 type: string
+        "422":
+          description: Refused, sending it again doesn't help
+          content:
+            text/plain:
+              schema:
+                type: string
         "500":
           description: Internal Server Error
           content:
@@ -61,6 +67,12 @@ paths:
                 oneOf:
                   - $ref: '#/components/schemas/Error'
                   - type: string
+        "503":
+          description: A service isn't reachable, send it again
+          content:
+            text/plain:
+              schema:
+                type: string
   /alge/meet/{meeting}:
     post:
       tags:
@@ -90,8 +102,20 @@ paths:
             text/plain:
               schema:
                 type: string
+        "422":
+          description: Refused, sending it again doesn't help
+          content:
+            text/plain:
+              schema:
+                type: string
         "500":
           description: Internal Server Error
+          content:
+            text/plain:
+              schema:
+                type: string
+        "503":
+          description: A service isn't reachable, send it again
           content:
             text/plain:
               schema:
@@ -115,6 +139,24 @@ paths:
       responses:
         "200":
           description: OK
+        "400":
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "403":
+          description: No access to this meeting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: An import is running for this meeting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         "500":
           description: Internal Server Error
           content:
@@ -2144,6 +2186,18 @@ paths:
       responses:
         "200":
           description: OK
+        "403":
+          description: No access to this meeting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: An import is running for this meeting
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         "500":
           description: Internal Server Error
           content:
@@ -2384,16 +2438,17 @@ paths:
       tags:
         - stream
       operationId: streamProgress
-      x-permission: public
-      x-permission-source: implicit
-      description: Public — no authentication required.
+      x-permission: manager
+      description: Requires realm role `manager` or `admin` (any meeting), or the service key.
       parameters:
         - name: sessionId
           in: path
           required: true
           schema:
             type: string
-      security: []
+      security:
+        - bearerAuth: []
+        - serviceKey: []
       responses:
         "200":
           description: OK
@@ -2912,6 +2967,10 @@ components:
           type: integer
         finished:
           type: string
+        age:
+          type: integer
+          format: int64
+          description: Milliseconds since it happened, if the request is sent later
       required:
         - password
         - action

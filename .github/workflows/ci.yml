@@ -89,7 +89,14 @@ jobs:
           path: swift/tools/.build
           key: swift-tools-${{ runner.os }}-${{ hashFiles('swift/tools/Package.swift') }}
       - run: make generate-swift
-      - run: git diff --exit-code -- swift/ || (echo "::error::swift/Sources is stale — run 'make generate-swift' and commit" && exit 1)
+      - id: stale
+        run: git diff --exit-code -- swift/ || (echo "::error::swift/Sources is stale — run 'make generate-swift' and commit" && exit 1)
+      - name: Offer the generated code for download
+        if: failure() && steps.stale.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: generated-swift
+          path: swift/Sources
       - run: swift test
       - name: Build for iOS
         run: xcodebuild -scheme SwimResultsAPI-Package -destination 'generic/platform=iOS' -quiet build
@@ -108,5 +115,12 @@ jobs:
           path: .cache
           key: openapi-generator-${{ hashFiles('Makefile') }}
       - run: make generate-kotlin
-      - run: git diff --exit-code -- kotlin/src/main || (echo "::error::kotlin/src is stale — run 'make generate-kotlin' and commit" && exit 1)
+      - id: stale
+        run: git diff --exit-code -- kotlin/src/main || (echo "::error::kotlin/src is stale — run 'make generate-kotlin' and commit" && exit 1)
+      - name: Offer the generated code for download
+        if: failure() && steps.stale.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: generated-kotlin
+          path: kotlin/src/main
       - run: cd kotlin && ./gradlew build --no-daemon

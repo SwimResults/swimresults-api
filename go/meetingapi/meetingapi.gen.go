@@ -684,13 +684,13 @@ type ClientInterface interface {
 	// UpdateEventCertificationWithBody performs a POST /event/meet/{meet_id}/event/{event_id}/certification (the `UpdateEventCertification` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	UpdateEventCertificationWithBody(ctx context.Context, meetId string, eventId int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateEventCertification performs a POST /event/meet/{meet_id}/event/{event_id}/certification (the `UpdateEventCertification` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	UpdateEventCertification(ctx context.Context, meetId string, eventId int, body UpdateEventCertificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetEventByMeetingAndNumberForLivetiming performs a GET /event/meet/{meet_id}/event/{event_id}/livetiming (the `GetEventByMeetingAndNumberForLivetiming` operationId) request.
@@ -812,13 +812,13 @@ type ClientInterface interface {
 	// UpdateIncidentDatesByMeetingWithBody performs a POST /incident/meet/{meet_id}/change_date (the `UpdateIncidentDatesByMeeting` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	UpdateIncidentDatesByMeetingWithBody(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateIncidentDatesByMeeting performs a POST /incident/meet/{meet_id}/change_date (the `UpdateIncidentDatesByMeeting` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	UpdateIncidentDatesByMeeting(ctx context.Context, meetId string, body UpdateIncidentDatesByMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIncidentByMeeting performs a GET /incident/meet/{meeting} (the `GetIncidentByMeeting` operationId) request.
@@ -1387,7 +1387,7 @@ func (c *Client) GetEventByMeetingAndNumber(ctx context.Context, meetId string, 
 // UpdateEventCertificationWithBody performs a POST /event/meet/{meet_id}/event/{event_id}/certification (the `UpdateEventCertification` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 func (c *Client) UpdateEventCertificationWithBody(ctx context.Context, meetId string, eventId int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateEventCertificationRequestWithBody(c.Server, meetId, eventId, contentType, body)
 	if err != nil {
@@ -1403,7 +1403,7 @@ func (c *Client) UpdateEventCertificationWithBody(ctx context.Context, meetId st
 // UpdateEventCertification performs a POST /event/meet/{meet_id}/event/{event_id}/certification (the `UpdateEventCertification` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 func (c *Client) UpdateEventCertification(ctx context.Context, meetId string, eventId int, body UpdateEventCertificationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateEventCertificationRequest(c.Server, meetId, eventId, body)
 	if err != nil {
@@ -1745,7 +1745,7 @@ func (c *Client) UpdateIncident(ctx context.Context, body UpdateIncidentJSONRequ
 // UpdateIncidentDatesByMeetingWithBody performs a POST /incident/meet/{meet_id}/change_date (the `UpdateIncidentDatesByMeeting` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 func (c *Client) UpdateIncidentDatesByMeetingWithBody(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateIncidentDatesByMeetingRequestWithBody(c.Server, meetId, contentType, body)
 	if err != nil {
@@ -1761,7 +1761,7 @@ func (c *Client) UpdateIncidentDatesByMeetingWithBody(ctx context.Context, meetI
 // UpdateIncidentDatesByMeeting performs a POST /incident/meet/{meet_id}/change_date (the `UpdateIncidentDatesByMeeting` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 func (c *Client) UpdateIncidentDatesByMeeting(ctx context.Context, meetId string, body UpdateIncidentDatesByMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateIncidentDatesByMeetingRequest(c.Server, meetId, body)
 	if err != nil {
@@ -5107,7 +5107,7 @@ type ClientWithResponsesInterface interface {
 	// UpdateEventCertificationWithBodyWithResponse performs a POST /event/meet/{meet_id}/event/{event_id}/certification (the `UpdateEventCertification` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	UpdateEventCertificationWithBodyWithResponse(ctx context.Context, meetId string, eventId int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateEventCertificationResponse, error)
@@ -5115,7 +5115,7 @@ type ClientWithResponsesInterface interface {
 	// UpdateEventCertificationWithResponse performs a POST /event/meet/{meet_id}/event/{event_id}/certification (the `UpdateEventCertification` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	UpdateEventCertificationWithResponse(ctx context.Context, meetId string, eventId int, body UpdateEventCertificationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateEventCertificationResponse, error)
 
 	// GetEventByMeetingAndNumberForLivetimingWithResponse performs a GET /event/meet/{meet_id}/event/{event_id}/livetiming (the `GetEventByMeetingAndNumberForLivetiming` operationId) request.
@@ -5269,7 +5269,7 @@ type ClientWithResponsesInterface interface {
 	// UpdateIncidentDatesByMeetingWithBodyWithResponse performs a POST /incident/meet/{meet_id}/change_date (the `UpdateIncidentDatesByMeeting` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	UpdateIncidentDatesByMeetingWithBodyWithResponse(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateIncidentDatesByMeetingResponse, error)
@@ -5277,7 +5277,7 @@ type ClientWithResponsesInterface interface {
 	// UpdateIncidentDatesByMeetingWithResponse performs a POST /incident/meet/{meet_id}/change_date (the `UpdateIncidentDatesByMeeting` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Requires realm role `manager` or `admin` (any meeting), or the service key.
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 	UpdateIncidentDatesByMeetingWithResponse(ctx context.Context, meetId string, body UpdateIncidentDatesByMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateIncidentDatesByMeetingResponse, error)
 
 	// GetIncidentByMeetingWithResponse performs a GET /incident/meet/{meeting} (the `GetIncidentByMeeting` operationId) request.
@@ -9523,7 +9523,7 @@ func (c *ClientWithResponses) GetEventByMeetingAndNumberWithResponse(ctx context
 // UpdateEventCertificationWithBodyWithResponse performs a POST /event/meet/{meet_id}/event/{event_id}/certification (the `UpdateEventCertification` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) UpdateEventCertificationWithBodyWithResponse(ctx context.Context, meetId string, eventId int, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateEventCertificationResponse, error) {
@@ -9537,7 +9537,7 @@ func (c *ClientWithResponses) UpdateEventCertificationWithBodyWithResponse(ctx c
 // UpdateEventCertificationWithResponse performs a POST /event/meet/{meet_id}/event/{event_id}/certification (the `UpdateEventCertification` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 func (c *ClientWithResponses) UpdateEventCertificationWithResponse(ctx context.Context, meetId string, eventId int, body UpdateEventCertificationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateEventCertificationResponse, error) {
 	rsp, err := c.UpdateEventCertification(ctx, meetId, eventId, body, reqEditors...)
 	if err != nil {
@@ -9823,7 +9823,7 @@ func (c *ClientWithResponses) UpdateIncidentWithResponse(ctx context.Context, bo
 // UpdateIncidentDatesByMeetingWithBodyWithResponse performs a POST /incident/meet/{meet_id}/change_date (the `UpdateIncidentDatesByMeeting` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) UpdateIncidentDatesByMeetingWithBodyWithResponse(ctx context.Context, meetId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateIncidentDatesByMeetingResponse, error) {
@@ -9837,7 +9837,7 @@ func (c *ClientWithResponses) UpdateIncidentDatesByMeetingWithBodyWithResponse(c
 // UpdateIncidentDatesByMeetingWithResponse performs a POST /incident/meet/{meet_id}/change_date (the `UpdateIncidentDatesByMeeting` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Requires realm role `manager` or `admin` (any meeting), or the service key.
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
 func (c *ClientWithResponses) UpdateIncidentDatesByMeetingWithResponse(ctx context.Context, meetId string, body UpdateIncidentDatesByMeetingJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateIncidentDatesByMeetingResponse, error) {
 	rsp, err := c.UpdateIncidentDatesByMeeting(ctx, meetId, body, reqEditors...)
 	if err != nil {

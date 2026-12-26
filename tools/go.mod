@@ -1,6 +1,6 @@
 module github.com/swimresults/swimresults-api/tools
 
-go 1.25.0
+go 1.27.0
 
 require (
 	golang.org/x/tools v0.48.0

@@ -509,8 +509,8 @@ paths:
       tags:
         - event
       operationId: updateEventCertification
-      x-permission: manager
-      description: Requires realm role `manager` or `admin` (any meeting), or the service key.
+      x-permission: meeting
+      description: Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
       parameters:
         - name: meet_id
           in: path
@@ -1218,8 +1218,8 @@ paths:
       tags:
         - incident
       operationId: updateIncidentDatesByMeeting
-      x-permission: manager
-      description: Requires realm role `manager` or `admin` (any meeting), or the service key.
+      x-permission: meeting
+      description: Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
       parameters:
         - name: meet_id
           in: path

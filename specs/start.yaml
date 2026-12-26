@@ -69,10 +69,11 @@ paths:
       tags:
         - heat
       operationId: getHeats
-      x-permission: public
-      x-permission-source: implicit
-      description: Public — no authentication required.
-      security: []
+      x-permission: admin
+      description: Requires Keycloak realm role `admin` (or the service key).
+      security:
+        - bearerAuth: []
+        - serviceKey: []
       responses:
         "200":
           description: OK
@@ -712,8 +713,8 @@ paths:
       tags:
         - heat
       operationId: updateHeatTime
-      x-permission: meeting
-      description: Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+      x-permission: manager
+      description: Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
       parameters:
         - name: id
           in: path
@@ -738,6 +739,12 @@ paths:
                 $ref: '#/components/schemas/Heat'
         "400":
           description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "403":
+          description: The heat belongs to a meeting without access
           content:
             application/json:
               schema:
@@ -1431,6 +1438,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        "404":
+          description: Start not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         "500":
           description: Internal Server Error
           content:
@@ -1442,10 +1455,11 @@ paths:
       tags:
         - start
       operationId: getStarts
-      x-permission: public
-      x-permission-source: implicit
-      description: Public — no authentication required.
-      security: []
+      x-permission: admin
+      description: Requires Keycloak realm role `admin` (or the service key).
+      security:
+        - bearerAuth: []
+        - serviceKey: []
       responses:
         "200":
           description: OK
@@ -2815,6 +2829,7 @@ components:
           format: date-time
         type:
           type: string
+          description: '`start_estimation`, `start_delay_estimation`, `start_at` or `finished_at`; anything else is answered with 400.'
       required:
         - time
     ImportRankingRequestDto:

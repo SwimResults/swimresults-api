@@ -16,9 +16,63 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for PreviewChangeField.
+const (
+	PreviewChangeFieldDisqualification PreviewChangeField = "disqualification"
+	PreviewChangeFieldHeat             PreviewChangeField = "heat"
+	PreviewChangeFieldLane             PreviewChangeField = "lane"
+	PreviewChangeFieldLap              PreviewChangeField = "lap"
+	PreviewChangeFieldName             PreviewChangeField = "name"
+	PreviewChangeFieldPlace            PreviewChangeField = "place"
+	PreviewChangeFieldPoints           PreviewChangeField = "points"
+	PreviewChangeFieldRegistration     PreviewChangeField = "registration"
+	PreviewChangeFieldStyle            PreviewChangeField = "style"
+	PreviewChangeFieldTeam             PreviewChangeField = "team"
+	PreviewChangeFieldTime             PreviewChangeField = "time"
+	PreviewChangeFieldTimeConfirmed    PreviewChangeField = "time_confirmed"
+	PreviewChangeFieldYear             PreviewChangeField = "year"
+)
+
+// Valid indicates whether the value is a known member of the PreviewChangeField enum.
+func (e PreviewChangeField) Valid() bool {
+	switch e {
+	case PreviewChangeFieldDisqualification:
+		return true
+	case PreviewChangeFieldHeat:
+		return true
+	case PreviewChangeFieldLane:
+		return true
+	case PreviewChangeFieldLap:
+		return true
+	case PreviewChangeFieldName:
+		return true
+	case PreviewChangeFieldPlace:
+		return true
+	case PreviewChangeFieldPoints:
+		return true
+	case PreviewChangeFieldRegistration:
+		return true
+	case PreviewChangeFieldStyle:
+		return true
+	case PreviewChangeFieldTeam:
+		return true
+	case PreviewChangeFieldTime:
+		return true
+	case PreviewChangeFieldTimeConfirmed:
+		return true
+	case PreviewChangeFieldYear:
+		return true
+	default:
+		return false
+	}
+}
+
 // AlgeActionRequest defines model for AlgeActionRequest.
 type AlgeActionRequest struct {
-	Action   string `json:"action"`
+	Action string `json:"action"`
+
+	// Age Milliseconds since it happened, if the request is sent later
+	Age      int64  `json:"age,omitempty"`
 	Event    int    `json:"event,omitempty"`
 	Finished string `json:"finished,omitempty"`
 	Heat     int    `json:"heat,omitempty"`
@@ -170,6 +224,30 @@ type ImportPdfStartListSettings struct {
 	YearPattern            string     `json:"year_pattern,omitempty"`
 }
 
+// ImportPreview What an import would change.
+type ImportPreview struct {
+	// Events The events of the file, by number.
+	Events []PreviewEvent `json:"events"`
+
+	// Failed Rows that could not be imported.
+	Failed int `json:"failed"`
+
+	// NewAthletes Swimmers that take part in the meeting for the first time.
+	NewAthletes []string `json:"new_athletes"`
+
+	// NewTeams Clubs that take part in the meeting for the first time.
+	NewTeams []string `json:"new_teams"`
+
+	// Problems The first rows that could not be imported.
+	Problems []string `json:"problems"`
+
+	// Unreadable Rows of a PDF that could not be read.
+	Unreadable int `json:"unreadable"`
+
+	// UnreadableRows The first rows that could not be read.
+	UnreadableRows []string `json:"unreadable_rows"`
+}
+
 // ImportSetting defines model for ImportSetting.
 type ImportSetting struct {
 	// Identifier MongoDB ObjectID (hex)
@@ -183,6 +261,60 @@ type ImportSetting struct {
 
 // ObjectId MongoDB ObjectID (hex)
 type ObjectId = string
+
+// PreviewChange defines model for PreviewChange.
+type PreviewChange struct {
+	// Detail Meters of a lap or name of the ranking.
+	Detail string             `json:"detail,omitempty"`
+	Field  PreviewChangeField `json:"field"`
+	New    string             `json:"new"`
+	Old    string             `json:"old"`
+}
+
+// PreviewChangeField defines model for PreviewChange.Field.
+type PreviewChangeField string
+
+// PreviewEvent defines model for PreviewEvent.
+type PreviewEvent struct {
+	// Heats Heats with another start time.
+	Heats       []PreviewHeat `json:"heats"`
+	New         bool          `json:"new"`
+	NewHeats    int           `json:"new_heats"`
+	NewRankings []string      `json:"new_rankings"`
+
+	// NotInFile Starts of the meeting that aren't in the file. An import never removes them.
+	NotInFile []PreviewStart `json:"not_in_file"`
+	Number    int            `json:"number"`
+
+	// OtherPersons Changed starts that would belong to somebody else.
+	OtherPersons int `json:"other_persons"`
+
+	// Starts New and changed starts.
+	Starts    []PreviewStart `json:"starts"`
+	Unchanged int            `json:"unchanged"`
+}
+
+// PreviewHeat defines model for PreviewHeat.
+type PreviewHeat struct {
+	// New RFC 3339 or empty.
+	New    string `json:"new"`
+	Number int    `json:"number"`
+
+	// Old RFC 3339 or empty.
+	Old string `json:"old"`
+}
+
+// PreviewStart The start as it is now, or as it would be if it's new.
+type PreviewStart struct {
+	Changes     []PreviewChange `json:"changes"`
+	Heat        int             `json:"heat"`
+	Lane        int             `json:"lane"`
+	Name        string          `json:"name"`
+	New         bool            `json:"new"`
+	OtherPerson bool            `json:"other_person"`
+	Team        string          `json:"team"`
+	Year        int             `json:"year"`
+}
 
 // AlgeLivetimingData500JSONResponseBody1 defines parameters for AlgeLivetimingData.
 type AlgeLivetimingData500JSONResponseBody1 = string
@@ -699,6 +831,9 @@ type EasyWkLivetimingV3PostJSONRequestBody = EasyWkActionV3Request
 
 // ImportFileJSONRequestBody defines body for ImportFile for application/json ContentType.
 type ImportFileJSONRequestBody = ImportFileRequest
+
+// PreviewFileJSONRequestBody defines body for PreviewFile for application/json ContentType.
+type PreviewFileJSONRequestBody = ImportFileRequest
 
 // ReadPdfToTextJSONRequestBody defines body for ReadPdfToText for application/json ContentType.
 type ReadPdfToTextJSONRequestBody = ImportFileRequest
@@ -1681,6 +1816,18 @@ type ClientInterface interface {
 	// Requires realm role `manager` or `admin` (any meeting), or the service key.
 	ImportFile(ctx context.Context, body ImportFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PreviewFileWithBody performs a POST /file/preview (the `PreviewFile` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+	PreviewFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewFile performs a POST /file/preview (the `PreviewFile` operationId) request.
+	// Takes a body of the `application/json` content type.
+	//
+	// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+	PreviewFile(ctx context.Context, body PreviewFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ReadPdfToTextWithBody performs a POST /pdf_to_text (the `ReadPdfToText` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -1727,7 +1874,7 @@ type ClientInterface interface {
 
 	// StreamProgress performs a GET /stream/{sessionId} (the `StreamProgress` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires realm role `manager` or `admin` (any meeting), or the service key.
 	StreamProgress(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
@@ -2158,6 +2305,38 @@ func (c *Client) ImportFile(ctx context.Context, body ImportFileJSONRequestBody,
 	return c.Client.Do(req)
 }
 
+// PreviewFileWithBody performs a POST /file/preview (the `PreviewFile` operationId) request,
+// with any type of body and a specified content type.
+//
+// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+func (c *Client) PreviewFileWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewFileRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewFile performs a POST /file/preview (the `PreviewFile` operationId) request.
+// Takes a body of the `application/json` content type.
+//
+// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+func (c *Client) PreviewFile(ctx context.Context, body PreviewFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewFileRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ReadPdfToTextWithBody performs a POST /pdf_to_text (the `ReadPdfToText` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -2284,7 +2463,7 @@ func (c *Client) GetImportSetting(ctx context.Context, id ObjectId, reqEditors .
 
 // StreamProgress performs a GET /stream/{sessionId} (the `StreamProgress` operationId) request.
 //
-// Public — no authentication required.
+// Requires realm role `manager` or `admin` (any meeting), or the service key.
 func (c *Client) StreamProgress(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStreamProgressRequest(c.Server, sessionId)
 	if err != nil {
@@ -7016,6 +7195,46 @@ func NewImportFileRequestWithBody(server string, contentType string, body io.Rea
 	return req, nil
 }
 
+// NewPreviewFileRequest calls the generic PreviewFile builder with application/json body
+func NewPreviewFileRequest(server string, body PreviewFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewFileRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewFileRequestWithBody constructs an http.Request for the PreviewFile method, with any body, and a specified content type
+func NewPreviewFileRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/file/preview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewReadPdfToTextRequest calls the generic ReadPdfToText builder with application/json body
 func NewReadPdfToTextRequest(server string, body ReadPdfToTextJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -7492,6 +7711,20 @@ type ClientWithResponsesInterface interface {
 	// Requires realm role `manager` or `admin` (any meeting), or the service key.
 	ImportFileWithResponse(ctx context.Context, body ImportFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportFileResponse, error)
 
+	// PreviewFileWithBodyWithResponse performs a POST /file/preview (the `PreviewFile` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	PreviewFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewFileResponse, error)
+
+	// PreviewFileWithResponse performs a POST /file/preview (the `PreviewFile` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+	PreviewFileWithResponse(ctx context.Context, body PreviewFileJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewFileResponse, error)
+
 	// ReadPdfToTextWithBodyWithResponse performs a POST /pdf_to_text (the `ReadPdfToText` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -7550,7 +7783,7 @@ type ClientWithResponsesInterface interface {
 
 	// StreamProgressWithResponse performs a GET /stream/{sessionId} (the `StreamProgress` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires realm role `manager` or `admin` (any meeting), or the service key.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	StreamProgressWithResponse(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*StreamProgressResponse, error)
@@ -7668,8 +7901,29 @@ func (r AlgeLivetimingDataWithAuthResponse) ContentType() string {
 type ImportCertificatesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ImportCertificatesResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ImportCertificatesResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ImportCertificatesResponse) GetJSON409() *Error {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -8160,8 +8414,22 @@ func (r EasyWkLivetimingV3PostResponse) ContentType() string {
 type ImportFileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r ImportFileResponse) GetJSON403() *Error {
+	return r.JSON403
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ImportFileResponse) GetJSON409() *Error {
+	return r.JSON409
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -8192,6 +8460,75 @@ func (r ImportFileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ImportFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ImportPreview
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *Error
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewFileResponse) GetJSON200() *ImportPreview {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PreviewFileResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PreviewFileResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PreviewFileResponse) GetJSON422() *Error {
+	return r.JSON422
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r PreviewFileResponse) GetJSON503() *Error {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -8885,6 +9222,32 @@ func (c *ClientWithResponses) ImportFileWithResponse(ctx context.Context, body I
 	return ParseImportFileResponse(rsp)
 }
 
+// PreviewFileWithBodyWithResponse performs a POST /file/preview (the `PreviewFile` operationId) request,
+// with any type of body and a specified content type.
+//
+// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) PreviewFileWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewFileResponse, error) {
+	rsp, err := c.PreviewFileWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewFileResponse(rsp)
+}
+
+// PreviewFileWithResponse performs a POST /file/preview (the `PreviewFile` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key.
+func (c *ClientWithResponses) PreviewFileWithResponse(ctx context.Context, body PreviewFileJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewFileResponse, error) {
+	rsp, err := c.PreviewFile(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewFileResponse(rsp)
+}
+
 // ReadPdfToTextWithBodyWithResponse performs a POST /pdf_to_text (the `ReadPdfToText` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -8991,7 +9354,7 @@ func (c *ClientWithResponses) GetImportSettingWithResponse(ctx context.Context, 
 
 // StreamProgressWithResponse performs a GET /stream/{sessionId} (the `StreamProgress` operationId) request.
 //
-// Public — no authentication required.
+// Requires realm role `manager` or `admin` (any meeting), or the service key.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) StreamProgressWithResponse(ctx context.Context, sessionId string, reqEditors ...RequestEditorFn) (*StreamProgressResponse, error) {
@@ -9076,6 +9439,27 @@ func ParseImportCertificatesResponse(rsp *http.Response) (*ImportCertificatesRes
 	switch {
 	case rsp.StatusCode == 200:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
@@ -9392,12 +9776,80 @@ func ParseImportFileResponse(rsp *http.Response) (*ImportFileResponse, error) {
 	case rsp.StatusCode == 200:
 		break // No content-type
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewFileResponse parses an HTTP response from a PreviewFileWithResponse call
+func ParsePreviewFileResponse(rsp *http.Response) (*PreviewFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ImportPreview
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

@@ -180,6 +180,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/file/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description What importing the file would change; nothing is written. Takes the same request as `POST /file`. Requires realm role `manager` or `admin` (any meeting), or the service key. */
+        post: operations["previewFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pdf_to_text": {
         parameters: {
             query?: never;
@@ -257,7 +274,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public — no authentication required. */
+        /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. */
         get: operations["streamProgress"];
         put?: never;
         post?: never;
@@ -271,6 +288,64 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description What an import would change. */
+        ImportPreview: {
+            /** @description The events of the file, by number. */
+            events: components["schemas"]["PreviewEvent"][];
+            /** @description Clubs that take part in the meeting for the first time. */
+            new_teams: string[];
+            /** @description Swimmers that take part in the meeting for the first time. */
+            new_athletes: string[];
+            /** @description Rows that could not be imported. */
+            failed: number;
+            /** @description The first rows that could not be imported. */
+            problems: string[];
+            /** @description Rows of a PDF that could not be read. */
+            unreadable: number;
+            /** @description The first rows that could not be read. */
+            unreadable_rows: string[];
+        };
+        PreviewEvent: {
+            number: number;
+            new: boolean;
+            new_rankings: string[];
+            new_heats: number;
+            /** @description Heats with another start time. */
+            heats: components["schemas"]["PreviewHeat"][];
+            /** @description New and changed starts. */
+            starts: components["schemas"]["PreviewStart"][];
+            unchanged: number;
+            /** @description Starts of the meeting that aren't in the file. An import never removes them. */
+            not_in_file: components["schemas"]["PreviewStart"][];
+            /** @description Changed starts that would belong to somebody else. */
+            other_persons: number;
+        };
+        PreviewHeat: {
+            number: number;
+            /** @description RFC 3339 or empty. */
+            old: string;
+            /** @description RFC 3339 or empty. */
+            new: string;
+        };
+        /** @description The start as it is now, or as it would be if it's new. */
+        PreviewStart: {
+            heat: number;
+            lane: number;
+            name: string;
+            year: number;
+            team: string;
+            new: boolean;
+            other_person: boolean;
+            changes: components["schemas"]["PreviewChange"][];
+        };
+        PreviewChange: {
+            /** @enum {string} */
+            field: "name" | "year" | "team" | "heat" | "lane" | "style" | "registration" | "time" | "time_confirmed" | "lap" | "place" | "points" | "disqualification";
+            /** @description Meters of a lap or name of the ranking. */
+            detail?: string;
+            old: string;
+            new: string;
+        };
         Error: {
             message: string;
         };
@@ -417,6 +492,11 @@ export interface components {
             meter?: number;
             time?: number;
             finished?: string;
+            /**
+             * Format: int64
+             * @description Milliseconds since it happened, if the request is sent later
+             */
+            age?: number;
         };
     };
     responses: never;
@@ -425,6 +505,11 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type ImportPreview = components['schemas']['ImportPreview'];
+export type PreviewEvent = components['schemas']['PreviewEvent'];
+export type PreviewHeat = components['schemas']['PreviewHeat'];
+export type PreviewStart = components['schemas']['PreviewStart'];
+export type PreviewChange = components['schemas']['PreviewChange'];
 export type Error = components['schemas']['Error'];
 export type ObjectId = components['schemas']['ObjectId'];
 export type ImportFileRequest = components['schemas']['ImportFileRequest'];
@@ -480,6 +565,15 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            /** @description Refused, sending it again doesn't help */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Internal Server Error */
             500: {
                 headers: {
@@ -487,6 +581,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"] | string;
+                };
+            };
+            /** @description A service isn't reachable, send it again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
         };
@@ -515,8 +618,26 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            /** @description Refused, sending it again doesn't help */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description A service isn't reachable, send it again */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -545,6 +666,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No access to this meeting */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An import is running for this meeting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description Internal Server Error */
             500: {
@@ -1277,8 +1425,86 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description No access to this meeting */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An import is running for this meeting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportFileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description An import is running for this meeting */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The file or the settings for it can't be used */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The current data of the meeting could not be read */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -710,6 +710,8 @@ export interface components {
             favourites: boolean;
             meeting: boolean;
             schedule: boolean;
+            /** @description New final times, of the own athlete and of favourites as far as `athlete` and `favourites` are on. Missing = off. */
+            results?: boolean;
         };
         Device: {
             name: string;

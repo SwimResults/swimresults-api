@@ -50,6 +50,8 @@ jobs:
             server/${{ matrix.service }}-service/go.sum
       - name: Check ${{ matrix.service }} routes and permissions
         working-directory: swimresults-api/tools
+        env:
+          GOTOOLCHAIN: auto # a service may need a newer Go than the tools
         run: go run ./specgen -service ${{ matrix.service }} -dir ../../server/${{ matrix.service }}-service -check ../specs/${{ matrix.service }}.yaml
 
   # Each package job regenerates from specs/, fails if the committed code is stale, then builds and tests.

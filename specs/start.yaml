@@ -2135,6 +2135,192 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /start/meet/{meet_id}/start/{start_id}/result:
+    put:
+      tags:
+        - start
+      operationId: setStartResult
+      x-permission: meeting
+      summary: Correct the final time of a start
+      description: |-
+        Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+
+        Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+        time replaces the correction.
+        Places are recalculated if the stored places followed the times before (see `places`). The points of the
+        corrected starts are removed; disqualifications stay.
+      parameters:
+        - name: meet_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: start_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetResultRequest'
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultCorrectionResponse'
+        "400":
+          description: Invalid id or time (must be above 0 and below 24 hours)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Start not found in this meeting (or event)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: The start was changed in the meantime; nothing was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags:
+        - start
+      operationId: removeStartResult
+      x-permission: meeting
+      summary: Remove the final time of a start
+      description: |-
+        Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+
+        Laps and reaction time stay.
+        Places are recalculated if the stored places followed the times before (see `places`). The points of the
+        corrected starts are removed; disqualifications stay.
+      parameters:
+        - name: meet_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: start_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultCorrectionResponse'
+        "400":
+          description: Invalid id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Start not found in this meeting (or event)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: The start was changed in the meantime; nothing was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /start/meet/{meet_id}/start/{start_id}/result/move:
+    post:
+      tags:
+        - start
+      operationId: moveStartResult
+      x-permission: meeting
+      summary: Give the result of a start to another start of the same event
+      description: |-
+        Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+
+        Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+        Places are recalculated if the stored places followed the times before (see `places`). The points of the
+        corrected starts are removed; disqualifications stay.
+      parameters:
+        - name: meet_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: start_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/ObjectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveResultRequest'
+      security:
+        - bearerAuth: []
+        - serviceKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultCorrectionResponse'
+        "400":
+          description: Invalid id, the same start twice, or no result to move
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "404":
+          description: Start not found in this meeting (or event)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "409":
+          description: The other start has a result and `swap` is not set, or a start was changed in the meantime; nothing was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "500":
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /start/meet/{meet_id}/stats:
     get:
       tags:
@@ -2365,6 +2551,41 @@ components:
         - disqualification
         - added_at
         - updated_at
+    SetResultRequest:
+      type: object
+      properties:
+        time:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Final time in nanoseconds.
+      required:
+        - time
+    MoveResultRequest:
+      type: object
+      properties:
+        to:
+          $ref: '#/components/schemas/ObjectId'
+        swap:
+          type: boolean
+          description: Allows that the other start has a result too; both are exchanged then.
+      required:
+        - to
+    ResultCorrectionResponse:
+      type: object
+      properties:
+        starts:
+          type: array
+          description: The corrected starts (after a move the source, then the target).
+          items:
+            $ref: '#/components/schemas/Start'
+        places:
+          type: string
+          enum: [none, recalculated, kept]
+          description: "none: the start has no places. recalculated: the places match the times again. kept: some places were not recalculated and may be wrong, because they did not follow the times before."
+      required:
+        - starts
+        - places
     HeatLineupRequest:
       type: object
       properties:

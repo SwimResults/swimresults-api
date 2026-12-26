@@ -45,7 +45,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public — no authentication required. */
+        /** @description Requires Keycloak realm role `admin` (or the service key). */
         get: operations["getHeats"];
         /** @description Requires Keycloak realm role `admin` (or the service key). */
         put: operations["updateHeat"];
@@ -289,7 +289,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. */
+        /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings. */
         post: operations["updateHeatTime"];
         delete?: never;
         options?: never;
@@ -543,7 +543,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Public — no authentication required. */
+        /** @description Requires Keycloak realm role `admin` (or the service key). */
         get: operations["getStarts"];
         /** @description Requires Keycloak realm role `admin` (or the service key). */
         put: operations["updateStart"];
@@ -802,6 +802,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/start/meet/{meet_id}/start/{start_id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct the final time of a start
+         * @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+         *
+         *     Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+         *     time replaces the correction.
+         *     Places are recalculated if the stored places followed the times before (see `places`). The points of the
+         *     corrected starts are removed; disqualifications stay.
+         */
+        put: operations["setStartResult"];
+        post?: never;
+        /**
+         * Remove the final time of a start
+         * @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+         *
+         *     Laps and reaction time stay.
+         *     Places are recalculated if the stored places followed the times before (see `places`). The points of the
+         *     corrected starts are removed; disqualifications stay.
+         */
+        delete: operations["removeStartResult"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/start/meet/{meet_id}/start/{start_id}/result/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the result of a start to another start of the same event
+         * @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+         *
+         *     Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+         *     Places are recalculated if the stored places followed the times before (see `places`). The points of the
+         *     corrected starts are removed; disqualifications stay.
+         */
+        post: operations["moveStartResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/start/meet/{meet_id}/stats": {
         parameters: {
             query?: never;
@@ -892,6 +949,27 @@ export interface components {
             added_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        SetResultRequest: {
+            /**
+             * Format: int64
+             * @description Final time in nanoseconds.
+             */
+            time: number;
+        };
+        MoveResultRequest: {
+            to: components["schemas"]["ObjectId"];
+            /** @description Allows that the other start has a result too; both are exchanged then. */
+            swap?: boolean;
+        };
+        ResultCorrectionResponse: {
+            /** @description The corrected starts (after a move the source, then the target). */
+            starts: components["schemas"]["Start"][];
+            /**
+             * @description none: the start has no places. recalculated: the places match the times again. kept: some places were not recalculated and may be wrong, because they did not follow the times before.
+             * @enum {string}
+             */
+            places: "none" | "recalculated" | "kept";
         };
         HeatLineupRequest: {
             starts: components["schemas"]["HeatLineupEntry"][] | null;
@@ -998,6 +1076,7 @@ export interface components {
         HeatTimesRequestDto: {
             /** Format: date-time */
             time: string;
+            /** @description `start_estimation`, `start_delay_estimation`, `start_at` or `finished_at`; anything else is answered with 400. */
             type?: string;
         };
         ImportRankingRequestDto: {
@@ -1201,6 +1280,9 @@ export type ObjectId = components['schemas']['ObjectId'];
 export type ImportDisqualificationRequestDto = components['schemas']['ImportDisqualificationRequestDto'];
 export type Disqualification = components['schemas']['Disqualification'];
 export type Start = components['schemas']['Start'];
+export type SetResultRequest = components['schemas']['SetResultRequest'];
+export type MoveResultRequest = components['schemas']['MoveResultRequest'];
+export type ResultCorrectionResponse = components['schemas']['ResultCorrectionResponse'];
 export type HeatLineupRequest = components['schemas']['HeatLineupRequest'];
 export type HeatLineupEntry = components['schemas']['HeatLineupEntry'];
 export type Heat = components['schemas']['Heat'];
@@ -2056,6 +2138,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description The heat belongs to a meeting without access */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Not Found */
             404: {
                 headers: {
@@ -2838,6 +2929,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Start not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Internal Server Error */
             500: {
                 headers: {
@@ -3566,6 +3666,191 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setStartResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: string;
+                start_id: components["schemas"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetResultRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultCorrectionResponse"];
+                };
+            };
+            /** @description Invalid id or time (must be above 0 and below 24 hours) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Start not found in this meeting (or event) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The start was changed in the meantime; nothing was changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeStartResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: string;
+                start_id: components["schemas"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultCorrectionResponse"];
+                };
+            };
+            /** @description Invalid id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Start not found in this meeting (or event) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The start was changed in the meantime; nothing was changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    moveStartResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meet_id: string;
+                start_id: components["schemas"]["ObjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveResultRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultCorrectionResponse"];
+                };
+            };
+            /** @description Invalid id, the same start twice, or no result to move */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Start not found in this meeting (or event) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The other start has a result and `swap` is not set, or a start was changed in the meantime; nothing was changed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

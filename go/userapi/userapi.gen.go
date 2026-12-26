@@ -134,7 +134,10 @@ type NotificationSettings struct {
 	Athlete    bool `json:"athlete"`
 	Favourites bool `json:"favourites"`
 	Meeting    bool `json:"meeting"`
-	Schedule   bool `json:"schedule"`
+
+	// Results New final times, of the own athlete and of favourites as far as `athlete` and `favourites` are on. Missing = off.
+	Results  bool `json:"results,omitempty"`
+	Schedule bool `json:"schedule"`
 }
 
 // NotificationUser defines model for NotificationUser.

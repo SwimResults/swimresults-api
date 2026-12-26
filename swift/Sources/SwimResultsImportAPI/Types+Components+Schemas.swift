@@ -10,6 +10,295 @@ public import Foundation
 extension Components {
     /// Types generated from the `#/components/schemas` section of the OpenAPI document.
     public enum Schemas {
+        /// What an import would change.
+        ///
+        /// - Remark: Generated from `#/components/schemas/ImportPreview`.
+        public struct ImportPreview: Codable, Hashable, Sendable {
+            /// The events of the file, by number.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImportPreview/events`.
+            public var events: [Components.Schemas.PreviewEvent]
+            /// Clubs that take part in the meeting for the first time.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImportPreview/new_teams`.
+            public var newTeams: [Swift.String]
+            /// Swimmers that take part in the meeting for the first time.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImportPreview/new_athletes`.
+            public var newAthletes: [Swift.String]
+            /// Rows that could not be imported.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImportPreview/failed`.
+            public var failed: Swift.Int
+            /// The first rows that could not be imported.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImportPreview/problems`.
+            public var problems: [Swift.String]
+            /// Rows of a PDF that could not be read.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImportPreview/unreadable`.
+            public var unreadable: Swift.Int
+            /// The first rows that could not be read.
+            ///
+            /// - Remark: Generated from `#/components/schemas/ImportPreview/unreadable_rows`.
+            public var unreadableRows: [Swift.String]
+            /// Creates a new `ImportPreview`.
+            ///
+            /// - Parameters:
+            ///   - events: The events of the file, by number.
+            ///   - newTeams: Clubs that take part in the meeting for the first time.
+            ///   - newAthletes: Swimmers that take part in the meeting for the first time.
+            ///   - failed: Rows that could not be imported.
+            ///   - problems: The first rows that could not be imported.
+            ///   - unreadable: Rows of a PDF that could not be read.
+            ///   - unreadableRows: The first rows that could not be read.
+            public init(
+                events: [Components.Schemas.PreviewEvent],
+                newTeams: [Swift.String],
+                newAthletes: [Swift.String],
+                failed: Swift.Int,
+                problems: [Swift.String],
+                unreadable: Swift.Int,
+                unreadableRows: [Swift.String]
+            ) {
+                self.events = events
+                self.newTeams = newTeams
+                self.newAthletes = newAthletes
+                self.failed = failed
+                self.problems = problems
+                self.unreadable = unreadable
+                self.unreadableRows = unreadableRows
+            }
+            public enum CodingKeys: String, CodingKey {
+                case events
+                case newTeams = "new_teams"
+                case newAthletes = "new_athletes"
+                case failed
+                case problems
+                case unreadable
+                case unreadableRows = "unreadable_rows"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PreviewEvent`.
+        public struct PreviewEvent: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PreviewEvent/number`.
+            public var number: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/PreviewEvent/new`.
+            public var new: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/PreviewEvent/new_rankings`.
+            public var newRankings: [Swift.String]
+            /// - Remark: Generated from `#/components/schemas/PreviewEvent/new_heats`.
+            public var newHeats: Swift.Int
+            /// Heats with another start time.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreviewEvent/heats`.
+            public var heats: [Components.Schemas.PreviewHeat]
+            /// New and changed starts.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreviewEvent/starts`.
+            public var starts: [Components.Schemas.PreviewStart]
+            /// - Remark: Generated from `#/components/schemas/PreviewEvent/unchanged`.
+            public var unchanged: Swift.Int
+            /// Starts of the meeting that aren't in the file. An import never removes them.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreviewEvent/not_in_file`.
+            public var notInFile: [Components.Schemas.PreviewStart]
+            /// Changed starts that would belong to somebody else.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreviewEvent/other_persons`.
+            public var otherPersons: Swift.Int
+            /// Creates a new `PreviewEvent`.
+            ///
+            /// - Parameters:
+            ///   - number:
+            ///   - new:
+            ///   - newRankings:
+            ///   - newHeats:
+            ///   - heats: Heats with another start time.
+            ///   - starts: New and changed starts.
+            ///   - unchanged:
+            ///   - notInFile: Starts of the meeting that aren't in the file. An import never removes them.
+            ///   - otherPersons: Changed starts that would belong to somebody else.
+            public init(
+                number: Swift.Int,
+                new: Swift.Bool,
+                newRankings: [Swift.String],
+                newHeats: Swift.Int,
+                heats: [Components.Schemas.PreviewHeat],
+                starts: [Components.Schemas.PreviewStart],
+                unchanged: Swift.Int,
+                notInFile: [Components.Schemas.PreviewStart],
+                otherPersons: Swift.Int
+            ) {
+                self.number = number
+                self.new = new
+                self.newRankings = newRankings
+                self.newHeats = newHeats
+                self.heats = heats
+                self.starts = starts
+                self.unchanged = unchanged
+                self.notInFile = notInFile
+                self.otherPersons = otherPersons
+            }
+            public enum CodingKeys: String, CodingKey {
+                case number
+                case new
+                case newRankings = "new_rankings"
+                case newHeats = "new_heats"
+                case heats
+                case starts
+                case unchanged
+                case notInFile = "not_in_file"
+                case otherPersons = "other_persons"
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PreviewHeat`.
+        public struct PreviewHeat: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PreviewHeat/number`.
+            public var number: Swift.Int
+            /// RFC 3339 or empty.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreviewHeat/old`.
+            public var old: Swift.String
+            /// RFC 3339 or empty.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreviewHeat/new`.
+            public var new: Swift.String
+            /// Creates a new `PreviewHeat`.
+            ///
+            /// - Parameters:
+            ///   - number:
+            ///   - old: RFC 3339 or empty.
+            ///   - new: RFC 3339 or empty.
+            public init(
+                number: Swift.Int,
+                old: Swift.String,
+                new: Swift.String
+            ) {
+                self.number = number
+                self.old = old
+                self.new = new
+            }
+            public enum CodingKeys: String, CodingKey {
+                case number
+                case old
+                case new
+            }
+        }
+        /// The start as it is now, or as it would be if it's new.
+        ///
+        /// - Remark: Generated from `#/components/schemas/PreviewStart`.
+        public struct PreviewStart: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PreviewStart/heat`.
+            public var heat: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/PreviewStart/lane`.
+            public var lane: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/PreviewStart/name`.
+            public var name: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PreviewStart/year`.
+            public var year: Swift.Int
+            /// - Remark: Generated from `#/components/schemas/PreviewStart/team`.
+            public var team: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PreviewStart/new`.
+            public var new: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/PreviewStart/other_person`.
+            public var otherPerson: Swift.Bool
+            /// - Remark: Generated from `#/components/schemas/PreviewStart/changes`.
+            public var changes: [Components.Schemas.PreviewChange]
+            /// Creates a new `PreviewStart`.
+            ///
+            /// - Parameters:
+            ///   - heat:
+            ///   - lane:
+            ///   - name:
+            ///   - year:
+            ///   - team:
+            ///   - new:
+            ///   - otherPerson:
+            ///   - changes:
+            public init(
+                heat: Swift.Int,
+                lane: Swift.Int,
+                name: Swift.String,
+                year: Swift.Int,
+                team: Swift.String,
+                new: Swift.Bool,
+                otherPerson: Swift.Bool,
+                changes: [Components.Schemas.PreviewChange]
+            ) {
+                self.heat = heat
+                self.lane = lane
+                self.name = name
+                self.year = year
+                self.team = team
+                self.new = new
+                self.otherPerson = otherPerson
+                self.changes = changes
+            }
+            public enum CodingKeys: String, CodingKey {
+                case heat
+                case lane
+                case name
+                case year
+                case team
+                case new
+                case otherPerson = "other_person"
+                case changes
+            }
+        }
+        /// - Remark: Generated from `#/components/schemas/PreviewChange`.
+        public struct PreviewChange: Codable, Hashable, Sendable {
+            /// - Remark: Generated from `#/components/schemas/PreviewChange/field`.
+            @frozen public enum FieldPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                case name = "name"
+                case year = "year"
+                case team = "team"
+                case heat = "heat"
+                case lane = "lane"
+                case style = "style"
+                case registration = "registration"
+                case time = "time"
+                case timeConfirmed = "time_confirmed"
+                case lap = "lap"
+                case place = "place"
+                case points = "points"
+                case disqualification = "disqualification"
+            }
+            /// - Remark: Generated from `#/components/schemas/PreviewChange/field`.
+            public var field: Components.Schemas.PreviewChange.FieldPayload
+            /// Meters of a lap or name of the ranking.
+            ///
+            /// - Remark: Generated from `#/components/schemas/PreviewChange/detail`.
+            public var detail: Swift.String?
+            /// - Remark: Generated from `#/components/schemas/PreviewChange/old`.
+            public var old: Swift.String
+            /// - Remark: Generated from `#/components/schemas/PreviewChange/new`.
+            public var new: Swift.String
+            /// Creates a new `PreviewChange`.
+            ///
+            /// - Parameters:
+            ///   - field:
+            ///   - detail: Meters of a lap or name of the ranking.
+            ///   - old:
+            ///   - new:
+            public init(
+                field: Components.Schemas.PreviewChange.FieldPayload,
+                detail: Swift.String? = nil,
+                old: Swift.String,
+                new: Swift.String
+            ) {
+                self.field = field
+                self.detail = detail
+                self.old = old
+                self.new = new
+            }
+            public enum CodingKeys: String, CodingKey {
+                case field
+                case detail
+                case old
+                case new
+            }
+        }
         /// - Remark: Generated from `#/components/schemas/Error`.
         public struct _Error: Codable, Hashable, Sendable {
             /// - Remark: Generated from `#/components/schemas/Error/message`.
@@ -825,6 +1114,10 @@ extension Components {
             public var time: Swift.Int?
             /// - Remark: Generated from `#/components/schemas/AlgeActionRequest/finished`.
             public var finished: Swift.String?
+            /// Milliseconds since it happened, if the request is sent later
+            ///
+            /// - Remark: Generated from `#/components/schemas/AlgeActionRequest/age`.
+            public var age: Swift.Int64?
             /// Creates a new `AlgeActionRequest`.
             ///
             /// - Parameters:
@@ -836,6 +1129,7 @@ extension Components {
             ///   - meter:
             ///   - time:
             ///   - finished:
+            ///   - age: Milliseconds since it happened, if the request is sent later
             public init(
                 password: Swift.String,
                 action: Swift.String,
@@ -844,7 +1138,8 @@ extension Components {
                 lane: Swift.Int? = nil,
                 meter: Swift.Int? = nil,
                 time: Swift.Int? = nil,
-                finished: Swift.String? = nil
+                finished: Swift.String? = nil,
+                age: Swift.Int64? = nil
             ) {
                 self.password = password
                 self.action = action
@@ -854,6 +1149,7 @@ extension Components {
                 self.meter = meter
                 self.time = time
                 self.finished = finished
+                self.age = age
             }
             public enum CodingKeys: String, CodingKey {
                 case password
@@ -864,6 +1160,7 @@ extension Components {
                 case meter
                 case time
                 case finished
+                case age
             }
         }
     }

@@ -65,6 +65,27 @@ func (e LiveStatusType) Valid() bool {
 	}
 }
 
+// Defines values for ResultCorrectionResponsePlaces.
+const (
+	ResultCorrectionResponsePlacesKept         ResultCorrectionResponsePlaces = "kept"
+	ResultCorrectionResponsePlacesNone         ResultCorrectionResponsePlaces = "none"
+	ResultCorrectionResponsePlacesRecalculated ResultCorrectionResponsePlaces = "recalculated"
+)
+
+// Valid indicates whether the value is a known member of the ResultCorrectionResponsePlaces enum.
+func (e ResultCorrectionResponsePlaces) Valid() bool {
+	switch e {
+	case ResultCorrectionResponsePlacesKept:
+		return true
+	case ResultCorrectionResponsePlacesNone:
+		return true
+	case ResultCorrectionResponsePlacesRecalculated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Address defines model for Address.
 type Address struct {
 	City       string `json:"city,omitempty"`
@@ -201,7 +222,9 @@ type HeatLineupRequest struct {
 // HeatTimesRequestDto defines model for HeatTimesRequestDto.
 type HeatTimesRequestDto struct {
 	Time time.Time `json:"time"`
-	Type string    `json:"type,omitempty"`
+
+	// Type `start_estimation`, `start_delay_estimation`, `start_at` or `finished_at`; anything else is answered with 400.
+	Type string `json:"type,omitempty"`
 }
 
 // ImportDisqualificationRequestDto defines model for ImportDisqualificationRequestDto.
@@ -359,6 +382,15 @@ type MeetingPart struct {
 	Number int     `json:"number,omitempty"`
 }
 
+// MoveResultRequest defines model for MoveResultRequest.
+type MoveResultRequest struct {
+	// Swap Allows that the other start has a result too; both are exchanged then.
+	Swap bool `json:"swap,omitempty"`
+
+	// To MongoDB ObjectID (hex)
+	To ObjectId `json:"to"`
+}
+
 // ObjectId MongoDB ObjectID (hex)
 type ObjectId = string
 
@@ -423,6 +455,24 @@ type Result struct {
 
 	// Time duration in nanoseconds
 	Time time.Duration `json:"time,omitempty"`
+}
+
+// ResultCorrectionResponse defines model for ResultCorrectionResponse.
+type ResultCorrectionResponse struct {
+	// Places none: the start has no places. recalculated: the places match the times again. kept: some places were not recalculated and may be wrong, because they did not follow the times before.
+	Places ResultCorrectionResponsePlaces `json:"places"`
+
+	// Starts The corrected starts (after a move the source, then the target).
+	Starts []Start `json:"starts"`
+}
+
+// ResultCorrectionResponsePlaces none: the start has no places. recalculated: the places match the times again. kept: some places were not recalculated and may be wrong, because they did not follow the times before.
+type ResultCorrectionResponsePlaces string
+
+// SetResultRequest defines model for SetResultRequest.
+type SetResultRequest struct {
+	// Time Final time in nanoseconds.
+	Time int64 `json:"time"`
 }
 
 // Start defines model for Start.
@@ -637,6 +687,12 @@ type ImportStartJSONRequestBody = ImportStartRequestDto
 
 // SetHeatLineupJSONRequestBody defines body for SetHeatLineup for application/json ContentType.
 type SetHeatLineupJSONRequestBody = HeatLineupRequest
+
+// SetStartResultJSONRequestBody defines body for SetStartResult for application/json ContentType.
+type SetStartResultJSONRequestBody = SetResultRequest
+
+// MoveStartResultJSONRequestBody defines body for MoveStartResult for application/json ContentType.
+type MoveStartResultJSONRequestBody = MoveResultRequest
 
 // AsDeleteHeatsByMeetingAndEvent400TextResponseBody0 returns the union data inside the DeleteHeatsByMeetingAndEvent400TextResponseBody as a DeleteHeatsByMeetingAndEvent400TextResponseBody0
 func (t DeleteHeatsByMeetingAndEvent400TextResponseBody) AsDeleteHeatsByMeetingAndEvent400TextResponseBody0() (DeleteHeatsByMeetingAndEvent400TextResponseBody0, error) {
@@ -1413,7 +1469,7 @@ type ClientInterface interface {
 
 	// GetHeats performs a GET /heat (the `GetHeats` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires Keycloak realm role `admin` (or the service key).
 	GetHeats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddHeatWithBody performs a POST /heat (the `AddHeat` operationId) request,
@@ -1532,13 +1588,13 @@ type ClientInterface interface {
 	// UpdateHeatTimeWithBody performs a POST /heat/{id}/time (the `UpdateHeatTime` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
 	UpdateHeatTimeWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateHeatTime performs a POST /heat/{id}/time (the `UpdateHeatTime` operationId) request.
 	// Takes a body of the `application/json` content type.
 	//
-	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
 	UpdateHeatTime(ctx context.Context, id ObjectId, body UpdateHeatTimeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetLiveStatus Live status of a meeting
@@ -1710,7 +1766,7 @@ type ClientInterface interface {
 
 	// GetStarts performs a GET /start (the `GetStarts` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires Keycloak realm role `admin` (or the service key).
 	GetStarts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddStartWithBody performs a POST /start (the `AddStart` operationId) request,
@@ -1842,6 +1898,71 @@ type ClientInterface interface {
 	// Public — no authentication required.
 	GetLivestreamHeatState(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RemoveStartResult Remove the final time of a start
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Laps and reaction time stay.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Corresponds with DELETE /start/meet/{meet_id}/start/{start_id}/result (the `RemoveStartResult` operationId).
+	RemoveStartResult(ctx context.Context, meetId string, startId ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetStartResultWithBody Correct the final time of a start
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+	// time replaces the correction.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /start/meet/{meet_id}/start/{start_id}/result (the `SetStartResult` operationId).
+	SetStartResultWithBody(ctx context.Context, meetId string, startId ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetStartResult Correct the final time of a start
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+	// time replaces the correction.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /start/meet/{meet_id}/start/{start_id}/result (the `SetStartResult` operationId).
+	SetStartResult(ctx context.Context, meetId string, startId ObjectId, body SetStartResultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveStartResultWithBody Give the result of a start to another start of the same event
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /start/meet/{meet_id}/start/{start_id}/result/move (the `MoveStartResult` operationId).
+	MoveStartResultWithBody(ctx context.Context, meetId string, startId ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveStartResult Give the result of a start to another start of the same event
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /start/meet/{meet_id}/start/{start_id}/result/move (the `MoveStartResult` operationId).
+	MoveStartResult(ctx context.Context, meetId string, startId ObjectId, body MoveStartResultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetStartStatsByMeeting performs a GET /start/meet/{meet_id}/stats (the `GetStartStatsByMeeting` operationId) request.
 	//
 	// Public — no authentication required.
@@ -1907,7 +2028,7 @@ func (c *Client) ImportDisqualification(ctx context.Context, body ImportDisquali
 
 // GetHeats performs a GET /heat (the `GetHeats` operationId) request.
 //
-// Public — no authentication required.
+// Requires Keycloak realm role `admin` (or the service key).
 func (c *Client) GetHeats(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHeatsRequest(c.Server)
 	if err != nil {
@@ -2246,7 +2367,7 @@ func (c *Client) GetHeat(ctx context.Context, id ObjectId, reqEditors ...Request
 // UpdateHeatTimeWithBody performs a POST /heat/{id}/time (the `UpdateHeatTime` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
 func (c *Client) UpdateHeatTimeWithBody(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateHeatTimeRequestWithBody(c.Server, id, contentType, body)
 	if err != nil {
@@ -2262,7 +2383,7 @@ func (c *Client) UpdateHeatTimeWithBody(ctx context.Context, id ObjectId, conten
 // UpdateHeatTime performs a POST /heat/{id}/time (the `UpdateHeatTime` operationId) request.
 // Takes a body of the `application/json` content type.
 //
-// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
 func (c *Client) UpdateHeatTime(ctx context.Context, id ObjectId, body UpdateHeatTimeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateHeatTimeRequest(c.Server, id, body)
 	if err != nil {
@@ -2714,7 +2835,7 @@ func (c *Client) ImportResult(ctx context.Context, body ImportResultJSONRequestB
 
 // GetStarts performs a GET /start (the `GetStarts` operationId) request.
 //
-// Public — no authentication required.
+// Requires Keycloak realm role `admin` (or the service key).
 func (c *Client) GetStarts(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetStartsRequest(c.Server)
 	if err != nil {
@@ -3056,6 +3177,121 @@ func (c *Client) GetLivestreamData(ctx context.Context, meetId string, reqEditor
 // Public — no authentication required.
 func (c *Client) GetLivestreamHeatState(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetLivestreamHeatStateRequest(c.Server, meetId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RemoveStartResult Remove the final time of a start
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Laps and reaction time stay.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Corresponds with DELETE /start/meet/{meet_id}/start/{start_id}/result (the `RemoveStartResult` operationId).
+func (c *Client) RemoveStartResult(ctx context.Context, meetId string, startId ObjectId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveStartResultRequest(c.Server, meetId, startId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetStartResultWithBody Correct the final time of a start
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+// time replaces the correction.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /start/meet/{meet_id}/start/{start_id}/result (the `SetStartResult` operationId).
+func (c *Client) SetStartResultWithBody(ctx context.Context, meetId string, startId ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetStartResultRequestWithBody(c.Server, meetId, startId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetStartResult Correct the final time of a start
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+// time replaces the correction.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /start/meet/{meet_id}/start/{start_id}/result (the `SetStartResult` operationId).
+func (c *Client) SetStartResult(ctx context.Context, meetId string, startId ObjectId, body SetStartResultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetStartResultRequest(c.Server, meetId, startId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveStartResultWithBody Give the result of a start to another start of the same event
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /start/meet/{meet_id}/start/{start_id}/result/move (the `MoveStartResult` operationId).
+func (c *Client) MoveStartResultWithBody(ctx context.Context, meetId string, startId ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveStartResultRequestWithBody(c.Server, meetId, startId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveStartResult Give the result of a start to another start of the same event
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /start/meet/{meet_id}/start/{start_id}/result/move (the `MoveStartResult` operationId).
+func (c *Client) MoveStartResult(ctx context.Context, meetId string, startId ObjectId, body MoveStartResultJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveStartResultRequest(c.Server, meetId, startId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5330,6 +5566,155 @@ func NewGetLivestreamHeatStateRequest(server string, meetId string) (*http.Reque
 	return req, nil
 }
 
+// NewRemoveStartResultRequest constructs an http.Request for the RemoveStartResult method
+func NewRemoveStartResultRequest(server string, meetId string, startId ObjectId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "start_id", startId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/start/meet/%s/start/%s/result", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetStartResultRequest calls the generic SetStartResult builder with application/json body
+func NewSetStartResultRequest(server string, meetId string, startId ObjectId, body SetStartResultJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetStartResultRequestWithBody(server, meetId, startId, "application/json", bodyReader)
+}
+
+// NewSetStartResultRequestWithBody constructs an http.Request for the SetStartResult method, with any body, and a specified content type
+func NewSetStartResultRequestWithBody(server string, meetId string, startId ObjectId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "start_id", startId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/start/meet/%s/start/%s/result", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveStartResultRequest calls the generic MoveStartResult builder with application/json body
+func NewMoveStartResultRequest(server string, meetId string, startId ObjectId, body MoveStartResultJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveStartResultRequestWithBody(server, meetId, startId, "application/json", bodyReader)
+}
+
+// NewMoveStartResultRequestWithBody constructs an http.Request for the MoveStartResult method, with any body, and a specified content type
+func NewMoveStartResultRequestWithBody(server string, meetId string, startId ObjectId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "meet_id", meetId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "start_id", startId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/start/meet/%s/start/%s/result/move", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetStartStatsByMeetingRequest constructs an http.Request for the GetStartStatsByMeeting method
 func NewGetStartStatsByMeetingRequest(server string, meetId string) (*http.Request, error) {
 	var err error
@@ -5499,7 +5884,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetHeatsWithResponse performs a GET /heat (the `GetHeats` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires Keycloak realm role `admin` (or the service key).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetHeatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHeatsResponse, error)
@@ -5654,7 +6039,7 @@ type ClientWithResponsesInterface interface {
 	// UpdateHeatTimeWithBodyWithResponse performs a POST /heat/{id}/time (the `UpdateHeatTime` operationId) request,
 	// with any type of body and a specified content type.
 	//
-	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	UpdateHeatTimeWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateHeatTimeResponse, error)
@@ -5662,7 +6047,7 @@ type ClientWithResponsesInterface interface {
 	// UpdateHeatTimeWithResponse performs a POST /heat/{id}/time (the `UpdateHeatTime` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
 	UpdateHeatTimeWithResponse(ctx context.Context, id ObjectId, body UpdateHeatTimeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateHeatTimeResponse, error)
 
 	// GetLiveStatusWithResponse Live status of a meeting
@@ -5868,7 +6253,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetStartsWithResponse performs a GET /start (the `GetStarts` operationId) request.
 	//
-	// Public — no authentication required.
+	// Requires Keycloak realm role `admin` (or the service key).
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetStartsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStartsResponse, error)
@@ -6033,6 +6418,73 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	GetLivestreamHeatStateWithResponse(ctx context.Context, meetId string, reqEditors ...RequestEditorFn) (*GetLivestreamHeatStateResponse, error)
+
+	// RemoveStartResultWithResponse Remove the final time of a start
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Laps and reaction time stay.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /start/meet/{meet_id}/start/{start_id}/result (the `RemoveStartResult` operationId).
+	RemoveStartResultWithResponse(ctx context.Context, meetId string, startId ObjectId, reqEditors ...RequestEditorFn) (*RemoveStartResultResponse, error)
+
+	// SetStartResultWithBodyWithResponse Correct the final time of a start
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+	// time replaces the correction.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /start/meet/{meet_id}/start/{start_id}/result (the `SetStartResult` operationId).
+	SetStartResultWithBodyWithResponse(ctx context.Context, meetId string, startId ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetStartResultResponse, error)
+
+	// SetStartResultWithResponse Correct the final time of a start
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+	// time replaces the correction.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /start/meet/{meet_id}/start/{start_id}/result (the `SetStartResult` operationId).
+	SetStartResultWithResponse(ctx context.Context, meetId string, startId ObjectId, body SetStartResultJSONRequestBody, reqEditors ...RequestEditorFn) (*SetStartResultResponse, error)
+
+	// MoveStartResultWithBodyWithResponse Give the result of a start to another start of the same event
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /start/meet/{meet_id}/start/{start_id}/result/move (the `MoveStartResult` operationId).
+	MoveStartResultWithBodyWithResponse(ctx context.Context, meetId string, startId ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveStartResultResponse, error)
+
+	// MoveStartResultWithResponse Give the result of a start to another start of the same event
+	//
+	// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+	//
+	// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+	// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+	// corrected starts are removed; disqualifications stay.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /start/meet/{meet_id}/start/{start_id}/result/move (the `MoveStartResult` operationId).
+	MoveStartResultWithResponse(ctx context.Context, meetId string, startId ObjectId, body MoveStartResultJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveStartResultResponse, error)
 
 	// GetStartStatsByMeetingWithResponse performs a GET /start/meet/{meet_id}/stats (the `GetStartStatsByMeeting` operationId) request.
 	//
@@ -7044,6 +7496,8 @@ type UpdateHeatTimeResponse struct {
 	JSON200 *Heat
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Error
 	// JSON404 the response for an HTTP 404 `application/json` response
 	JSON404 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
@@ -7058,6 +7512,11 @@ func (r UpdateHeatTimeResponse) GetJSON200() *Heat {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r UpdateHeatTimeResponse) GetJSON400() *Error {
 	return r.JSON400
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r UpdateHeatTimeResponse) GetJSON403() *Error {
+	return r.JSON403
 }
 
 // GetJSON404 returns the response for an HTTP 404 `application/json` response
@@ -8049,6 +8508,8 @@ type ImportResultResponse struct {
 	JSON201 *Result
 	// JSON400 the response for an HTTP 400 `application/json` response
 	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
 	// JSON500 the response for an HTTP 500 `application/json` response
 	JSON500 *Error
 }
@@ -8066,6 +8527,11 @@ func (r ImportResultResponse) GetJSON201() *Result {
 // GetJSON400 returns the response for an HTTP 400 `application/json` response
 func (r ImportResultResponse) GetJSON400() *Error {
 	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ImportResultResponse) GetJSON404() *Error {
+	return r.JSON404
 }
 
 // GetJSON500 returns the response for an HTTP 500 `application/json` response
@@ -9001,6 +9467,213 @@ func (r GetLivestreamHeatStateResponse) ContentType() string {
 	return ""
 }
 
+type RemoveStartResultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ResultCorrectionResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RemoveStartResultResponse) GetJSON200() *ResultCorrectionResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RemoveStartResultResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RemoveStartResultResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RemoveStartResultResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r RemoveStartResultResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r RemoveStartResultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveStartResultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveStartResultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RemoveStartResultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetStartResultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ResultCorrectionResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetStartResultResponse) GetJSON200() *ResultCorrectionResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetStartResultResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetStartResultResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r SetStartResultResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r SetStartResultResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r SetStartResultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetStartResultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetStartResultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetStartResultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveStartResultResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ResultCorrectionResponse
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *Error
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *Error
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Error
+	// JSON500 the response for an HTTP 500 `application/json` response
+	JSON500 *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveStartResultResponse) GetJSON200() *ResultCorrectionResponse {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r MoveStartResultResponse) GetJSON400() *Error {
+	return r.JSON400
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r MoveStartResultResponse) GetJSON404() *Error {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r MoveStartResultResponse) GetJSON409() *Error {
+	return r.JSON409
+}
+
+// GetJSON500 returns the response for an HTTP 500 `application/json` response
+func (r MoveStartResultResponse) GetJSON500() *Error {
+	return r.JSON500
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveStartResultResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveStartResultResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveStartResultResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveStartResultResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetStartStatsByMeetingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -9193,7 +9866,7 @@ func (c *ClientWithResponses) ImportDisqualificationWithResponse(ctx context.Con
 
 // GetHeatsWithResponse performs a GET /heat (the `GetHeats` operationId) request.
 //
-// Public — no authentication required.
+// Requires Keycloak realm role `admin` (or the service key).
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetHeatsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHeatsResponse, error) {
@@ -9480,7 +10153,7 @@ func (c *ClientWithResponses) GetHeatWithResponse(ctx context.Context, id Object
 // UpdateHeatTimeWithBodyWithResponse performs a POST /heat/{id}/time (the `UpdateHeatTime` operationId) request,
 // with any type of body and a specified content type.
 //
-// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) UpdateHeatTimeWithBodyWithResponse(ctx context.Context, id ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateHeatTimeResponse, error) {
@@ -9494,7 +10167,7 @@ func (c *ClientWithResponses) UpdateHeatTimeWithBodyWithResponse(ctx context.Con
 // UpdateHeatTimeWithResponse performs a POST /heat/{id}/time (the `UpdateHeatTime` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
 func (c *ClientWithResponses) UpdateHeatTimeWithResponse(ctx context.Context, id ObjectId, body UpdateHeatTimeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateHeatTimeResponse, error) {
 	rsp, err := c.UpdateHeatTime(ctx, id, body, reqEditors...)
 	if err != nil {
@@ -9868,7 +10541,7 @@ func (c *ClientWithResponses) ImportResultWithResponse(ctx context.Context, body
 
 // GetStartsWithResponse performs a GET /start (the `GetStarts` operationId) request.
 //
-// Public — no authentication required.
+// Requires Keycloak realm role `admin` (or the service key).
 //
 // Returns a wrapper object for the known response body format(s).
 func (c *ClientWithResponses) GetStartsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStartsResponse, error) {
@@ -10164,6 +10837,103 @@ func (c *ClientWithResponses) GetLivestreamHeatStateWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseGetLivestreamHeatStateResponse(rsp)
+}
+
+// RemoveStartResultWithResponse Remove the final time of a start
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Laps and reaction time stay.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /start/meet/{meet_id}/start/{start_id}/result (the `RemoveStartResult` operationId).
+func (c *ClientWithResponses) RemoveStartResultWithResponse(ctx context.Context, meetId string, startId ObjectId, reqEditors ...RequestEditorFn) (*RemoveStartResultResponse, error) {
+	rsp, err := c.RemoveStartResult(ctx, meetId, startId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveStartResultResponse(rsp)
+}
+
+// SetStartResultWithBodyWithResponse Correct the final time of a start
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+// time replaces the correction.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /start/meet/{meet_id}/start/{start_id}/result (the `SetStartResult` operationId).
+func (c *ClientWithResponses) SetStartResultWithBodyWithResponse(ctx context.Context, meetId string, startId ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetStartResultResponse, error) {
+	rsp, err := c.SetStartResultWithBody(ctx, meetId, startId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetStartResultResponse(rsp)
+}
+
+// SetStartResultWithResponse Correct the final time of a start
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+// time replaces the correction.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /start/meet/{meet_id}/start/{start_id}/result (the `SetStartResult` operationId).
+func (c *ClientWithResponses) SetStartResultWithResponse(ctx context.Context, meetId string, startId ObjectId, body SetStartResultJSONRequestBody, reqEditors ...RequestEditorFn) (*SetStartResultResponse, error) {
+	rsp, err := c.SetStartResult(ctx, meetId, startId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetStartResultResponse(rsp)
+}
+
+// MoveStartResultWithBodyWithResponse Give the result of a start to another start of the same event
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /start/meet/{meet_id}/start/{start_id}/result/move (the `MoveStartResult` operationId).
+func (c *ClientWithResponses) MoveStartResultWithBodyWithResponse(ctx context.Context, meetId string, startId ObjectId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveStartResultResponse, error) {
+	rsp, err := c.MoveStartResultWithBody(ctx, meetId, startId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveStartResultResponse(rsp)
+}
+
+// MoveStartResultWithResponse Give the result of a start to another start of the same event
+//
+// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+//
+// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+// corrected starts are removed; disqualifications stay.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /start/meet/{meet_id}/start/{start_id}/result/move (the `MoveStartResult` operationId).
+func (c *ClientWithResponses) MoveStartResultWithResponse(ctx context.Context, meetId string, startId ObjectId, body MoveStartResultJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveStartResultResponse, error) {
+	rsp, err := c.MoveStartResult(ctx, meetId, startId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveStartResultResponse(rsp)
 }
 
 // GetStartStatsByMeetingWithResponse performs a GET /start/meet/{meet_id}/stats (the `GetStartStatsByMeeting` operationId) request.
@@ -10917,6 +11687,13 @@ func ParseUpdateHeatTimeResponse(rsp *http.Response) (*UpdateHeatTimeResponse, e
 		}
 		response.JSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -11654,6 +12431,13 @@ func ParseImportResultResponse(rsp *http.Response) (*ImportResultResponse, error
 		}
 		response.JSON400 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
 		var dest Error
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -12292,6 +13076,168 @@ func ParseGetLivestreamHeatStateResponse(rsp *http.Response) (*GetLivestreamHeat
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveStartResultResponse parses an HTTP response from a RemoveStartResultWithResponse call
+func ParseRemoveStartResultResponse(rsp *http.Response) (*RemoveStartResultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveStartResultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResultCorrectionResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetStartResultResponse parses an HTTP response from a SetStartResultWithResponse call
+func ParseSetStartResultResponse(rsp *http.Response) (*SetStartResultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetStartResultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResultCorrectionResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveStartResultResponse parses an HTTP response from a MoveStartResultWithResponse call
+func ParseMoveStartResultResponse(rsp *http.Response) (*MoveStartResultResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveStartResultResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ResultCorrectionResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 500:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON500 = &dest
 
 	}
 

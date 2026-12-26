@@ -28,7 +28,7 @@ import com.google.gson.annotations.SerializedName
 
 /**
  * @param time
- * @param type
+ * @param type `start_estimation`, `start_delay_estimation`, `start_at` or `finished_at`; anything else is answered with 400.
  */
 
 
@@ -37,6 +37,7 @@ data class HeatTimesRequestDto (
     @SerializedName("time")
     val time: java.time.OffsetDateTime,
 
+    /* `start_estimation`, `start_delay_estimation`, `start_at` or `finished_at`; anything else is answered with 400. */
     @SerializedName("type")
     val type: kotlin.String? = null
 

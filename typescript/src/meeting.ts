@@ -188,7 +188,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. */
+        /** @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. */
         post: operations["updateEventCertification"];
         delete?: never;
         options?: never;
@@ -413,7 +413,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires realm role `manager` or `admin` (any meeting), or the service key. */
+        /** @description Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body. */
         post: operations["updateIncidentDatesByMeeting"];
         delete?: never;
         options?: never;

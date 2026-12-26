@@ -88,7 +88,7 @@ interface IncidentApi {
     /**
      * POST incident/meet/{meet_id}/change_date
      * 
-     * Requires realm role &#x60;manager&#x60; or &#x60;admin&#x60; (any meeting), or the service key.
+     * Requires &#x60;admin&#x60;, or &#x60;manager&#x60; with the meeting id in the token&#39;s &#x60;events&#x60; claim; or the service key. The meeting id is read from &#x60;meet_id&#x60;/&#x60;meetid&#x60;/&#x60;meeting&#x60; in path, query or JSON body.
      * Responses:
      *  - 200: OK
      *  - 400: Bad Request

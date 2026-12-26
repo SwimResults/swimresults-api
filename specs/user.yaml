@@ -1718,6 +1718,9 @@ components:
           type: boolean
         schedule:
           type: boolean
+        results:
+          type: boolean
+          description: New final times, of the own athlete and of favourites as far as `athlete` and `favourites` are on. Missing = off.
       required:
         - athlete
         - favourites

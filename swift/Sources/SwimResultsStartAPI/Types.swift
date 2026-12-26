@@ -19,7 +19,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /disqualification/import`.
     /// - Remark: Generated from `#/paths//disqualification/import/post(importDisqualification)`.
     func importDisqualification(_ input: Operations.ImportDisqualification.Input) async throws -> Operations.ImportDisqualification.Output
-    /// Public — no authentication required.
+    /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `GET /heat`.
     /// - Remark: Generated from `#/paths//heat/get(getHeats)`.
@@ -109,7 +109,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /heat/{id}`.
     /// - Remark: Generated from `#/paths//heat/{id}/delete(removeHeat)`.
     func removeHeat(_ input: Operations.RemoveHeat.Input) async throws -> Operations.RemoveHeat.Output
-    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    /// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
     ///
     /// - Remark: HTTP `POST /heat/{id}/time`.
     /// - Remark: Generated from `#/paths//heat/{id}/time/post(updateHeatTime)`.
@@ -217,7 +217,7 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /result/import`.
     /// - Remark: Generated from `#/paths//result/import/post(importResult)`.
     func importResult(_ input: Operations.ImportResult.Input) async throws -> Operations.ImportResult.Output
-    /// Public — no authentication required.
+    /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `GET /start`.
     /// - Remark: Generated from `#/paths//start/get(getStarts)`.
@@ -314,6 +314,40 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /start/meet/{meet_id}/livestream/state`.
     /// - Remark: Generated from `#/paths//start/meet/{meet_id}/livestream/state/get(getLivestreamHeatState)`.
     func getLivestreamHeatState(_ input: Operations.GetLivestreamHeatState.Input) async throws -> Operations.GetLivestreamHeatState.Output
+    /// Correct the final time of a start
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+    /// time replaces the correction.
+    /// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+    /// corrected starts are removed; disqualifications stay.
+    ///
+    /// - Remark: HTTP `PUT /start/meet/{meet_id}/start/{start_id}/result`.
+    /// - Remark: Generated from `#/paths//start/meet/{meet_id}/start/{start_id}/result/put(setStartResult)`.
+    func setStartResult(_ input: Operations.SetStartResult.Input) async throws -> Operations.SetStartResult.Output
+    /// Remove the final time of a start
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// Laps and reaction time stay.
+    /// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+    /// corrected starts are removed; disqualifications stay.
+    ///
+    /// - Remark: HTTP `DELETE /start/meet/{meet_id}/start/{start_id}/result`.
+    /// - Remark: Generated from `#/paths//start/meet/{meet_id}/start/{start_id}/result/delete(removeStartResult)`.
+    func removeStartResult(_ input: Operations.RemoveStartResult.Input) async throws -> Operations.RemoveStartResult.Output
+    /// Give the result of a start to another start of the same event
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+    /// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+    /// corrected starts are removed; disqualifications stay.
+    ///
+    /// - Remark: HTTP `POST /start/meet/{meet_id}/start/{start_id}/result/move`.
+    /// - Remark: Generated from `#/paths//start/meet/{meet_id}/start/{start_id}/result/move/post(moveStartResult)`.
+    func moveStartResult(_ input: Operations.MoveStartResult.Input) async throws -> Operations.MoveStartResult.Output
     /// Public — no authentication required.
     ///
     /// - Remark: HTTP `GET /start/meet/{meet_id}/stats`.
@@ -353,7 +387,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Public — no authentication required.
+    /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `GET /heat`.
     /// - Remark: Generated from `#/paths//heat/get(getHeats)`.
@@ -577,7 +611,7 @@ extension APIProtocol {
             headers: headers
         ))
     }
-    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    /// Requires realm role `manager` or `admin` (any meeting), or the service key. The meeting of the heat must be one of the manager's meetings.
     ///
     /// - Remark: HTTP `POST /heat/{id}/time`.
     /// - Remark: Generated from `#/paths//heat/{id}/time/post(updateHeatTime)`.
@@ -847,7 +881,7 @@ extension APIProtocol {
             body: body
         ))
     }
-    /// Public — no authentication required.
+    /// Requires Keycloak realm role `admin` (or the service key).
     ///
     /// - Remark: HTTP `GET /start`.
     /// - Remark: Generated from `#/paths//start/get(getStarts)`.
@@ -1076,6 +1110,68 @@ extension APIProtocol {
         try await getLivestreamHeatState(Operations.GetLivestreamHeatState.Input(
             path: path,
             headers: headers
+        ))
+    }
+    /// Correct the final time of a start
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// Replaces the final time of the result list, else the one of the live timing, or adds one. A later import or live
+    /// time replaces the correction.
+    /// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+    /// corrected starts are removed; disqualifications stay.
+    ///
+    /// - Remark: HTTP `PUT /start/meet/{meet_id}/start/{start_id}/result`.
+    /// - Remark: Generated from `#/paths//start/meet/{meet_id}/start/{start_id}/result/put(setStartResult)`.
+    public func setStartResult(
+        path: Operations.SetStartResult.Input.Path,
+        headers: Operations.SetStartResult.Input.Headers = .init(),
+        body: Operations.SetStartResult.Input.Body
+    ) async throws -> Operations.SetStartResult.Output {
+        try await setStartResult(Operations.SetStartResult.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
+    /// Remove the final time of a start
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// Laps and reaction time stay.
+    /// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+    /// corrected starts are removed; disqualifications stay.
+    ///
+    /// - Remark: HTTP `DELETE /start/meet/{meet_id}/start/{start_id}/result`.
+    /// - Remark: Generated from `#/paths//start/meet/{meet_id}/start/{start_id}/result/delete(removeStartResult)`.
+    public func removeStartResult(
+        path: Operations.RemoveStartResult.Input.Path,
+        headers: Operations.RemoveStartResult.Input.Headers = .init()
+    ) async throws -> Operations.RemoveStartResult.Output {
+        try await removeStartResult(Operations.RemoveStartResult.Input(
+            path: path,
+            headers: headers
+        ))
+    }
+    /// Give the result of a start to another start of the same event
+    ///
+    /// Requires `admin`, or `manager` with the meeting id in the token's `events` claim; or the service key. The meeting id is read from `meet_id`/`meetid`/`meeting` in path, query or JSON body.
+    ///
+    /// Moves final time, laps and reaction time; registration times stay. With `swap` both results are exchanged.
+    /// Places are recalculated if the stored places followed the times before (see `places`). The points of the
+    /// corrected starts are removed; disqualifications stay.
+    ///
+    /// - Remark: HTTP `POST /start/meet/{meet_id}/start/{start_id}/result/move`.
+    /// - Remark: Generated from `#/paths//start/meet/{meet_id}/start/{start_id}/result/move/post(moveStartResult)`.
+    public func moveStartResult(
+        path: Operations.MoveStartResult.Input.Path,
+        headers: Operations.MoveStartResult.Input.Headers = .init(),
+        body: Operations.MoveStartResult.Input.Body
+    ) async throws -> Operations.MoveStartResult.Output {
+        try await moveStartResult(Operations.MoveStartResult.Input(
+            path: path,
+            headers: headers,
+            body: body
         ))
     }
     /// Public — no authentication required.
